@@ -238,7 +238,10 @@ export function registerVideoEditor(
   }
 
   // Uploads and exports nobody came back for (a closed tab, a crashed browser).
+  // Also puts the scratch folder back: Windows' temp cleanup (Storage Sense, Disk
+  // Cleanup) can delete it while the server runs, and every upload/export needs it.
   function sweep() {
+    fs.mkdirSync(dir, { recursive: true });
     const cutoff = Date.now() - STALE_MS;
     for (const name of fs.readdirSync(dir)) {
       const file = path.join(dir, name);
@@ -795,6 +798,7 @@ export function registerVideoEditor(
   // it's done, failed or cancelled) or { error: [status, msg, id?] }.
   async function startExport(body) {
     const jobId = randomUUID();
+    await fs.promises.mkdir(dir, { recursive: true });
     const file = path.join(dir, `${jobId}.out.mp4`);
     const plan = await planExport(body, file);
     if (plan.error) return plan;
