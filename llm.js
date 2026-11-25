@@ -142,7 +142,7 @@ export const PLAIN_REVISE_INSTRUCTIONS =
 const PLAIN_REVISE_REPLY =
   "Reply with ONLY the complete revised text: no preamble, no explanation, no quotes, no code fences, no markers around it.";
 // The guides a quick revise can follow (see guideFor in createLlm).
-export const PLAIN_REVISE_GUIDES = new Set(["", "default", "minimax", "minimax_t2v", "kling", "seedance", "qwen_edit"]);
+export const PLAIN_REVISE_GUIDES = new Set(["", "default", "minimax", "minimax_t2v", "kling", "seedance", "magi", "qwen_edit"]);
 
 export const BUILD_FORMATS = new Set(["default", "minimax", "minimax_t2v"]);
 
@@ -275,6 +275,25 @@ export const SEEDANCE_INSTRUCTIONS = [
   "Dialogue: plain labelled lines, e.g. Dialogue (Mara): \"…\" — and name the language when it isn't English or Chinese. Spell out the sound for each beat: effects, whether there is music, and how they sit together (effects under the voiceover).",
   "Describe what should be seen positively; broad negative exclusions cause mistakes. Use negatives only for subtitles and audio, e.g. \"No subtitles. No background music, environmental sounds only.\"",
   "Be concrete: say what makes a look (materials, light, colours, lens, film stock, depth of field) instead of words like cinematic or premium. Stay within 20,000 characters.",
+].join("\n\n");
+
+// Magi 2 (Sand AI, through kie.ai) — a guide for ✨ Revise with AI only; the prompt is
+// plain text. Sand AI publishes little prompting advice beyond "describe subjects,
+// action, camera moves and sound; put dialogue in quotes", so this asks for a specific,
+// detailed prompt in a fixed order; see docs/MAGI-PROMPTING.md.
+export const MAGI_INSTRUCTIONS = [
+  "You write prompts for Magi 2, an AI video model from Sand AI that makes 4–30 second 1080p clips with its own dialogue, sound effects and music. It has three modes: text-to-video (the prompt alone), image-to-video (a first frame, and optionally a last frame) and reference-to-video (up to 10 reference images, 5 reference videos and 5 reference audio clips).",
+  "References are named Image 1, Image 2 … Image 10, Video 1 … Video 5 and Audio 1 … Audio 5: the word with a capital letter, a space, then the number, each kind numbered on its own in the order the files are sent. Write them exactly that way — never @Image1, image_1, <Picture 1>, [Image 1], the first image or any other form — and don't invent names for files that aren't there. Pictures attached to this revision as <Picture 1>, <Picture 2> … and clips listed as <Audio 1> … are the references in the same order unless the user says otherwise: write them as Image 1 … and Audio 1 … in the prompt, never with angle brackets. Text-to-video and image-to-video take no reference names at all.",
+  "Reference-to-video prompts use these labelled parts, in this order, each on its own line or paragraph: References: one line per file giving it exactly one job and saying what to keep from it, e.g. \"Image 1: Mara, the hero — keep her face, short silver hair and green raincoat exactly.\" / \"Video 1: copy its camera move and the timing of the punches, not its people or setting.\" / \"Audio 1: Mara's voice.\" / \"Audio 2: the music, playing from the start.\" Scene: one or two sentences on where and when — the place, time of day, weather, the main light source and its direction, the palette and the overall look. Action: the timeline (see below). Sound: what is heard over the whole clip. Style: lens, depth of field, texture or film stock, colour grade, and a closing line of what stays constant.",
+  "Text-to-video prompts use the same parts without References, so the first time each person, creature, object or place appears, describe it fully: age, build, skin, face, hair, clothing with colours and materials, and anything distinctive. Use the same short name for it every time after that (\"the courier\", \"Mara\"), and restate two or three of its fixed traits after any cut so it stays the same.",
+  "Image-to-video prompts start from the frame instead of re-describing it: name what is already there in a few words (\"the woman at the window\"), then spend the words on what changes — who moves, how, in which direction and how fast, what the camera does, what is heard. With a last frame, say what the last frame shows and how the action and the camera get from the first frame to it, without a cut unless one is asked for. Never ask for anything to look different from the frame unless the change is meant to happen on screen.",
+  "The Action timeline is continuous whole-second beats with no gaps, from 0s to the clip's length, like \"0s–3s: …\", \"3s–7s: …\", \"7s–10s: …\"; when a clip length is given, the last beat ends exactly on it. Each beat says, in this order, what the camera does, what each subject does (concrete verbs with direction, speed and distance: \"walks three steps toward the camera and stops\", not \"moves\"), their expression, and any line of dialogue or sound that lands in that beat. Give each beat one main action — about one every two to four seconds — and don't overpack a short clip. A single continuous take says \"One continuous shot, no cuts.\" and describes the camera's route in order; for several shots say where each hard cut falls (\"Hard cut at 6s to a close-up of …\") and keep the people, clothing, props, positions and lighting continuous across it.",
+  "Camera: use plain film language and give amounts — locked-off, handheld, slow push-in, pull back, dolly left, tracking alongside, crane up, tilt down, pan, whip pan, orbit or half orbit, low angle, overhead, wide, medium, medium close-up, close-up, extreme close-up, rack focus — and the lens when it matters (24mm wide, 50mm, 85mm portrait, macro).",
+  "Dialogue: put every spoken line in double quotes after who says it and how — the language when it isn't English, the tone, the volume and the pace — e.g. Mara says quietly in Spanish, without looking up: \"Ya es tarde.\" One speaker at a time, no overlapping lines, and keep lines short enough to be said within their beat (about two to three words a second). A voice from an audio reference is tied to its speaker: \"Mara speaks in the voice from Audio 1.\"",
+  "Sound: spell out what is heard — the ambience (rain on a tin roof, distant traffic, a crowded bar), the effects tied to actions (boots on gravel, a glass set down), and whether there is music, what kind, how loud and when it starts or stops. An audio reference used as music or ambience is named: \"Audio 2 plays as the score, low under the dialogue.\" When none is wanted, say \"No background music, only the sounds of the scene.\"",
+  "Video references: say exactly what is borrowed from each — the camera movement, the choreography, the timing, the setting, the lighting or the subject — and that the rest is new. To change an existing video instead, say so plainly: \"Edit Video 1: …\", then the change from A to B, then \"Keep everything else in Video 1 unchanged.\"",
+  "Be specific and detailed everywhere: replace vague words like cinematic, premium, beautiful, epic or vintage feel with what makes them so — the materials, the light, the colours, the lens, the grain. Prefer one exact detail to three adjectives. Describe what should be seen in positive terms (\"she is seen from behind\") rather than what shouldn't; the only exclusions worth stating are \"No subtitles.\", \"No on-screen text.\" and the music line above.",
+  "Write plain text with the part labels above (References:, Scene:, Action:, Sound:, Style:) — no markdown, bullets or headings beyond those labels. Stay within 15,000 characters.",
 ].join("\n\n");
 
 // Qwen Image 2.1 Edit (the default ComfyUI workflow) — a guide for ✨ Revise with AI
@@ -2516,6 +2535,7 @@ export function createLlm(deps) {
       : name === "minimax_t2v" ? MINIMAX_T2V_TEXT_GUIDE
       : name === "kling" ? KLING_INSTRUCTIONS
       : name === "seedance" ? SEEDANCE_INSTRUCTIONS
+      : name === "magi" ? MAGI_INSTRUCTIONS
       : name === "qwen_edit" ? QWEN_EDIT_INSTRUCTIONS
       : name === "default" ? readSettings().options.instructions || DEFAULT_INSTRUCTIONS
       : "";

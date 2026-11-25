@@ -5757,6 +5757,47 @@ textarea.hidden + .llm-qrev {
 .pb-row.active .pb-name {
   font-weight: 600;
 }
+/* Project row colours (status markers): a stripe on the left plus a light tint. */
+:is(.pb-row, .pb-swatch)[data-color="red"] { --pb-c: #e5534b; }
+:is(.pb-row, .pb-swatch)[data-color="orange"] { --pb-c: #e8913a; }
+:is(.pb-row, .pb-swatch)[data-color="yellow"] { --pb-c: #d9c23a; }
+:is(.pb-row, .pb-swatch)[data-color="green"] { --pb-c: #4cb782; }
+:is(.pb-row, .pb-swatch)[data-color="blue"] { --pb-c: #4a8fe7; }
+:is(.pb-row, .pb-swatch)[data-color="purple"] { --pb-c: #a371f7; }
+:is(.pb-row, .pb-swatch)[data-color="gray"] { --pb-c: #8b8f98; }
+.pb-row[data-color] {
+  box-shadow: inset 4px 0 0 var(--pb-c);
+  background: color-mix(in srgb, var(--pb-c) 14%, transparent);
+}
+.pb-row[data-color]:hover {
+  background: color-mix(in srgb, var(--pb-c) 22%, transparent);
+}
+.pb-row[data-color].active {
+  background: color-mix(in srgb, var(--pb-c) 30%, rgba(106, 160, 255, 0.18));
+}
+.pb-colors {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+.pb-swatch {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 2px solid transparent;
+  background: var(--pb-c);
+  padding: 0;
+  cursor: pointer;
+}
+.pb-swatch[data-color="none"] {
+  background: transparent;
+  border: 2px dashed rgba(127, 127, 127, 0.6);
+}
+.pb-swatch.on {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
 .pb-row.pb-drop {
   outline: 2px dashed var(--accent, #6aa0ff);
   outline-offset: -2px;
@@ -6683,4 +6724,16 @@ button.wf-danger:not(.btn-secondary) {
 }
 .gen-more-status:empty {
   display: none;
+}
+
+/* Reference pickers: which project's gallery to show. */
+.gallery-wrap > .gallery-scope {
+  display: block;
+  width: 100%;
+  max-width: 22rem;
+  margin: 0.4rem 0 0.5rem;
+}
+.pe-picker-bar .gallery-scope {
+  max-width: 14rem;
+  font-size: 0.8rem;
 }

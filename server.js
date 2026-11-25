@@ -900,6 +900,9 @@ const ALLOWED_MODELS = new Set([
   "kling-4.0/keyframe-to-video",
   "wan/3-0-video",
   "wan/3-0-video-prime",
+  "magi-2/text-to-video",
+  "magi-2/image-to-video",
+  "magi-2/reference-to-video",
   "video/upscale", // kie.ai Video Upscaler (History card "⇧ Upscale")
 ]);
 
@@ -3611,6 +3614,7 @@ app.post("/api/comfy/generate", async (req, res) => {
       entry.comfyInstanceId = comfy.id; // which server to poll, cancel and fetch the output from
       if (passes > 1) entry.progressPasses = passes; // so a server restart mid-run still knows
       if (promptEcho && workflow[promptEcho]) entry.promptEchoNode = promptEcho;
+      homeEntryRefs(entry, proj);
       const entries = readJson(HISTORY_FILE);
       entries.unshift(entry);
       writeJson(HISTORY_FILE, entries);
@@ -4431,6 +4435,7 @@ function modelLabel(model) {
     return `Kling 4.0 (${m.slice("kling-4.0/".length)})`;
   if (m === "wan/3-0-video") return "Wan 3.0";
   if (m === "wan/3-0-video-prime") return "Wan 3.0 Prime";
+  if (m.startsWith("magi-2/")) return `Magi 2 (${m.slice("magi-2/".length)})`;
   if (m === "video/upscale") return "Video Upscaler";
   const family = m.includes("5-pro") ? "Seedream 5.0 Pro" : "Seedream 5.0 Lite";
   if (m.includes("text-to-image")) return `${family} (text-to-image)`;
@@ -4792,10 +4797,11 @@ function createProjectAt(pathStr, folderId = null) {
 }
 
 // Rename ({ name }) and/or move into a folder ({ folderId }, null = top level).
+const PROJECT_COLORS = ["red", "orange", "yellow", "green", "blue", "purple", "gray"];
 app.put("/api/projects/:id", (req, res) => {
   const body = req.body || {};
   const name = typeof body.name === "string" ? body.name.trim() : undefined;
-  if (name === "" || (name === undefined && !("folderId" in body)))
+  if (name === "" || (name === undefined && !("folderId" in body) && !("color" in body)))
     return res.status(400).json({ code: 400, msg: "name is required" });
   const projects = ensureDefaultProject();
   const proj = projects.find((p) => p.id === req.params.id);
@@ -4808,6 +4814,13 @@ app.put("/api/projects/:id", (req, res) => {
       return res.status(404).json({ code: 404, msg: "folder not found" });
     if (folderId) proj.folderId = folderId;
     else delete proj.folderId;
+  }
+  // Row colour (a status marker in the project browser): one of a fixed set, or
+  // empty / null to clear it.
+  if ("color" in body) {
+    if (PROJECT_COLORS.includes(body.color)) proj.color = body.color;
+    else if (!body.color) delete proj.color;
+    else return res.status(400).json({ code: 400, msg: "unknown color" });
   }
   writeJson(PROJECTS_FILE, projects);
   res.json({ code: 200, msg: "updated", data: proj });
@@ -6162,6 +6175,18 @@ function autoLinkSavedPrompt(entry) {
 }
 
 // Build a history entry object (output fields may be null for a pending entry).
+// A card's references live in its own project's Gallery. One picked from another
+// project's Gallery (the picker's project switch) is copied in, and the card points
+// at the copy — same as when a card moves (gallery-refs.js).
+function homeEntryRefs(entry, proj) {
+  try {
+    const images = readJson(IMAGES_FILE);
+    if (rehomeEntryRefs(entry, proj, images, INPUT_DIR)) writeJson(IMAGES_FILE, images);
+  } catch (err) {
+    console.error("Failed to copy references into the project:", err);
+  }
+}
+
 function makeHistoryEntry({
   id,
   taskId,
@@ -6253,6 +6278,7 @@ app.post("/api/save", async (req, res) => {
     runtimeMs,
     draft: computeAutoDraft(input),
   });
+  homeEntryRefs(entry, proj);
   const entries = readJson(HISTORY_FILE);
   entries.unshift(entry);
   writeJson(HISTORY_FILE, entries);
@@ -6281,6 +6307,7 @@ app.post("/api/history", (req, res) => {
     imageLocalIds,
     status: "pending",
   });
+  homeEntryRefs(entry, proj);
   const entries = readJson(HISTORY_FILE);
   entries.unshift(entry);
   writeJson(HISTORY_FILE, entries);

@@ -12,6 +12,15 @@ heading for that version with the date, commit, then tag the commit `vX.Y.Z`.
 
 ### Added
 
+- **Magi 2.** Sand AI's video model through kie.ai, as three Model picker entries:
+  text-to-video, image-to-video (a first frame, optionally a last frame) and
+  reference-to-video (up to 10 images, 5 videos and 5 audio clips). 1080p, 4–30s,
+  with a Generate audio switch. The cost estimate uses kie.ai's flat 17.6 credits per
+  second. API notes in [`docs/kie-api/magi-2.md`](docs/kie-api/magi-2.md).
+- **Magi 2 guide for ✨ Revise with AI.** Pick it under Guide: the LLM writes Magi's
+  reference names (Image 1, Video 1, Audio 1 …) and a specific, detailed prompt in a
+  fixed order — References, Scene, a timed Action beat list, Sound, Style. See
+  [`docs/MAGI-PROMPTING.md`](docs/MAGI-PROMPTING.md).
 - **Preview: HQ settings in the form.** With Preview: HQ picked, a video workflow
   that doesn't have the Model Preview Override gets a **Live Preview (HQ)** section:
   tiny VAE, max size, JPEG quality, clip fps, frames per preview and *Hide the stock
