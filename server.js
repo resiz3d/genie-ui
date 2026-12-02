@@ -893,6 +893,8 @@ const ALLOWED_MODELS = new Set([
   "seedream/5-lite-text-to-image",
   "seedream/5-pro-image-to-image",
   "seedream/5-pro-text-to-image",
+  "seedream/5-5-image-to-image",
+  "seedream/5-5-text-to-image",
   "minimax-h3/text-to-video",
   "minimax-h3/image-to-video",
   "minimax-h3/reference-to-video",
@@ -900,20 +902,22 @@ const ALLOWED_MODELS = new Set([
   "kling-4.0/keyframe-to-video",
   "wan/3-0-video",
   "wan/3-0-video-prime",
-  "magi-2/text-to-video",
-  "magi-2/image-to-video",
-  "magi-2/reference-to-video",
   "video/upscale", // kie.ai Video Upscaler (History card "⇧ Upscale")
 ]);
 
 app.post("/api/create", requireKieKey, (req, res) => {
   // `generatePreview` is a UI-only flag (stored in History, honored by the client);
   // strip it so it isn't forwarded to the kie.ai API as an unknown input field.
-  const { model: requestedModel, generatePreview, ...input } = req.body || {};
-  const model =
-    ALLOWED_MODELS.has(requestedModel) ? requestedModel : (
-      "bytedance/seedance-2"
-    );
+  const { model, generatePreview, ...input } = req.body || {};
+  // Never substitute another model: a page newer than this server (server.js edited but
+  // not restarted) once sent Seedream 5.5 runs here and they went out as Seedance 2.
+  if (!ALLOWED_MODELS.has(model))
+    return res.status(400).json({
+      code: 400,
+      msg: model ?
+          `This server doesn't know the model "${model}". If GENie was just updated, restart the server and try again.`
+        : "No model was given.",
+    });
   const clean = {};
   for (const [k, v] of Object.entries(input)) {
     if (v === "" || v === null || v === undefined) continue;
@@ -4437,7 +4441,10 @@ function modelLabel(model) {
   if (m === "wan/3-0-video-prime") return "Wan 3.0 Prime";
   if (m.startsWith("magi-2/")) return `Magi 2 (${m.slice("magi-2/".length)})`;
   if (m === "video/upscale") return "Video Upscaler";
-  const family = m.includes("5-pro") ? "Seedream 5.0 Pro" : "Seedream 5.0 Lite";
+  const family =
+    m.includes("5-5-") ? "Seedream 5.5"
+    : m.includes("5-pro") ? "Seedream 5.0 Pro"
+    : "Seedream 5.0 Lite";
   if (m.includes("text-to-image")) return `${family} (text-to-image)`;
   if (m.includes("image-to-image")) return `${family} (image-to-image)`;
   return m;
@@ -4449,6 +4456,9 @@ function entryMetaRows(entry) {
   const rows = [["Model", modelLabel(input.model)]];
   if (isImageOutputModel(input.model)) {
     if (input.quality) rows.push(["Quality", input.quality]);
+    if (input.size) rows.push(["Size", input.size]);
+    if (input.background && input.background !== "auto")
+      rows.push(["Background", input.background]);
   } else {
     if (input.resolution) rows.push(["Resolution", input.resolution]);
     if (input.duration) rows.push(["Duration", `${input.duration}s`]);

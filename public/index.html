@@ -66,6 +66,8 @@
               <option value="seedream/5-lite-text-to-image">Seedream 5.0 Lite (text-to-image)</option>
               <option value="seedream/5-pro-image-to-image">Seedream 5.0 Pro (image-to-image)</option>
               <option value="seedream/5-pro-text-to-image">Seedream 5.0 Pro (text-to-image)</option>
+              <option value="seedream/5-5-image-to-image">Seedream 5.5 (image-to-image)</option>
+              <option value="seedream/5-5-text-to-image">Seedream 5.5 (text-to-image)</option>
               <option value="minimax-h3/text-to-video">MiniMax H3 (text-to-video)</option>
               <option value="minimax-h3/image-to-video">MiniMax H3 (image-to-video)</option>
               <option value="minimax-h3/reference-to-video">MiniMax H3 (reference-to-video)</option>
@@ -73,9 +75,6 @@
               <option value="kling-4.0/keyframe-to-video">Kling 4.0 (keyframe-to-video)</option>
               <option value="wan/3-0-video">Wan 3.0</option>
               <option value="wan/3-0-video-prime">Wan 3.0 Prime (faster)</option>
-              <option value="magi-2/text-to-video">Magi 2 (text-to-video)</option>
-              <option value="magi-2/image-to-video">Magi 2 (image-to-video)</option>
-              <option value="magi-2/reference-to-video">Magi 2 (reference-to-video)</option>
               <option value="video/upscale">Video Upscaler (1080p / 2K / 4K)</option>
             </optgroup>
           </select>
@@ -210,7 +209,7 @@
           </label>
 
           <label id="qualityField" class="hidden">
-            Quality
+            <span id="qualityLabel">Quality</span>
             <select id="quality">
               <option value="basic" selected>Basic (2K)</option>
               <option value="high">High (4K)</option>
@@ -222,6 +221,15 @@
             <select id="output_format">
               <option value="png" selected>PNG</option>
               <option value="jpeg">JPEG</option>
+            </select>
+          </label>
+
+          <label id="backgroundField" class="hidden">
+            Background
+            <select id="background">
+              <option value="auto" selected>Auto</option>
+              <option value="transparent">Transparent (PNG only)</option>
+              <option value="opaque">Opaque</option>
             </select>
           </label>
 

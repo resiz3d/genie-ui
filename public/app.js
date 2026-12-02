@@ -3086,10 +3086,7 @@ function updateEstimate() {
   // Image models: flat per-generation cost, learned per model + quality tier.
   if (isSeedream()) {
     const quality = qualitySelect.value;
-    const costs = recentMatches(
-      model,
-      (e) => (e.input?.quality || "basic") === quality,
-    )
+    const costs = recentMatches(model, (e) => imageTier(e.input) === quality)
       .slice(0, RECENT_RATE_SAMPLES)
       .map((e) => e.costCredits);
     if (!costs.length) {
@@ -3105,23 +3102,6 @@ function updateEstimate() {
 
   const resolution = document.getElementById("resolution").value;
   const duration = Number(document.getElementById("duration").value) || 0;
-  // Magi 2: a published flat rate per second of output — audio and references
-  // don't change it — so no history is needed.
-  if (isMagi()) {
-    const est = Math.round(MAGI_CREDITS_PER_SEC * duration);
-    const problems = refFileProblems();
-    const overLimit =
-      usesRefMedia() && refVideoSeconds() > refLimits().secs ?
-        ` ⚠ video refs exceed the ${refLimits().secs}s total limit`
-      : problems.length ? ` ⚠ ${escapeHtmlJs(problems[0])}`
-      : "";
-    estimateEl.innerHTML =
-      duration > 0 ?
-        `Est. cost: ~<b>${est.toLocaleString()}</b> credits (${duration} s × ${MAGI_CREDITS_PER_SEC}/s)${batchCostNote(est)}${overLimit}`
-      : `Cost: ${MAGI_CREDITS_PER_SEC} credits per second of video`;
-    estimateEl.title = "kie.ai's published Magi 2 price (1080p, audio included)";
-    return;
-  }
   const audioOn =
     isH3() || isKling() ? null : (
       document.getElementById("generate_audio").checked
@@ -3367,8 +3347,6 @@ const WAN_RESOLUTIONS = [
   ["720P", "720p"],
   ["1080P", "1080p"],
 ];
-// Magi 2 renders at 1080p only.
-const MAGI_RESOLUTIONS = [["1080p", "1080p"]];
 
 const isSeedream = () => modelSelect.value.startsWith("seedream/");
 const is25 = () => modelSelect.value === "bytedance/seedance-2-5";
@@ -3387,16 +3365,6 @@ const isKlingKey = () => modelSelect.value === "kling-4.0/keyframe-to-video";
 // Wan 3.0 (standard and the faster Prime) — one model id for every mode, Seedance-style
 // field names, and the same references-or-frames choice as Seedance 2.5.
 const isWan = () => modelSelect.value.startsWith("wan/3-0-video");
-// Magi 2 (Sand AI) — one model id per mode, like H3: text-to-video, image-to-video
-// (a required first frame, optional last frame, no aspect_ratio) and
-// reference-to-video (images, videos and audio, at least one of them).
-const isMagi = () => modelSelect.value.startsWith("magi-2/");
-const isMagiT2V = () => modelSelect.value === "magi-2/text-to-video";
-const isMagiI2V = () => modelSelect.value === "magi-2/image-to-video";
-const isMagiRef = () => modelSelect.value === "magi-2/reference-to-video";
-// kie.ai's published Magi 2 price: the same per second on every mode, with or
-// without audio or references.
-const MAGI_CREDITS_PER_SEC = 17.6;
 // kie.ai Video Upscaler — the form shrinks to one video plus a resolution tier.
 const isUpscale = () => modelSelect.value === UPSCALE_MODEL;
 // Local ComfyUI workflows are selected as `comfy:<file.json>`.
@@ -3419,7 +3387,6 @@ function frameMode() {
 // H3 image-to-video has no reference-image alternative — it is always the frame form.
 const usesFrames = () =>
   isH3I2V() ||
-  isMagiI2V() ||
   isKlingKey() ||
   ((isSeedanceVideo() || isWan()) && frameMode() === "frames");
 // Models whose first/last-frame mode shuts out every reference (video and audio too)
@@ -3433,12 +3400,11 @@ const framesExcludeAllRefs = () => is25() || isWan();
 const usesRefMedia = () =>
   !isSeedream() &&
   (!isH3() || isH3Ref()) &&
-  (!isMagi() || isMagiRef()) &&
   !isKlingKey() &&
   !(framesExcludeAllRefs() && usesFrames());
 // Kling keyframe-to-video uses the image list for its middle keyframes.
 const usesRefImages = () =>
-  !isT2I() && !isH3T2V() && !isMagiT2V() && (isKlingKey() || !usesFrames());
+  !isT2I() && !isH3T2V() && (isKlingKey() || !usesFrames());
 const isI2I = () =>
   isSeedream() && modelSelect.value.endsWith("-image-to-image");
 const isT2I = () =>
@@ -3466,8 +3432,6 @@ const hasAdaptiveAspect = () => isSeedanceVideo() || isH3Ref();
 const KLING_ASPECTS = ["auto", "16:9", "9:16", "1:1", "21:9"];
 // Wan 3.0: adaptive (its default) plus five fixed ratios — no 21:9.
 const WAN_ASPECTS = ["adaptive", "16:9", "4:3", "1:1", "3:4", "9:16"];
-// Magi 2: six fixed ratios, 16:9 by default (no adaptive/auto).
-const MAGI_ASPECTS = ["16:9", "21:9", "4:3", "1:1", "3:4", "9:16"];
 
 // Reference-media limits per model: how many of each kind, the total seconds of
 // reference video (and of audio), and the per-video size. Seedance 2.5 is far
@@ -3498,15 +3462,8 @@ const REF_LIMITS_WAN = {
   image: 10, video: 5, audio: 5, secs: 15, videoMB: 100, audioMB: 15,
   clipSecs: [1, 15], side: [240, 4096],
 };
-// Magi 2 reference-to-video: 10 images, 5 videos (200MB each) and 5 audio clips,
-// each 2–30s and each kind ≤ 30s total.
-const REF_LIMITS_MAGI = {
-  image: 10, video: 5, audio: 5, secs: 30, videoMB: 200, audioMB: 15,
-  clipSecs: [2, 30],
-};
 const refLimits = () =>
   is25() ? REF_LIMITS_25
-  : isMagiRef() ? REF_LIMITS_MAGI
   : isKlingRef() ? REF_LIMITS_KLING
   : isKlingKey() ? REF_LIMITS_KLING_KEY
   : isWan() ? REF_LIMITS_WAN
@@ -3623,6 +3580,7 @@ function videoModelLabel(model) {
   }
   if (model === "wan/3-0-video") return "Wan 3.0";
   if (model === "wan/3-0-video-prime") return "Wan 3.0 Prime";
+  // Magi 2 was withdrawn from kie.ai; kept so past runs still show their model.
   if ((model || "").startsWith("magi-2/")) {
     return `Magi 2 (${model.slice("magi-2/".length)})`;
   }
@@ -3636,11 +3594,35 @@ function videoModelLabel(model) {
 
 // Short display name for a seedream model id, e.g. "Seedream Pro".
 function seedreamLabel(model) {
-  return (model || "").includes("5-pro") ? "Seedream Pro" : "Seedream Lite";
+  const m = model || "";
+  return (
+    m.includes("5-5-") ? "Seedream 5.5"
+    : m.includes("5-pro") ? "Seedream Pro"
+    : "Seedream Lite"
+  );
 }
 
 // Only the Pro variants document the output_format parameter.
 const isSeedreamPro = () => isSeedream() && modelSelect.value.includes("5-pro");
+// Seedream 5.5 swaps the basic/high quality for a `size` tier (1K-3K, default 2K)
+// and adds `background` (auto / transparent / opaque); its image-to-image also takes
+// an `auto` aspect ratio (the default), which 3K doesn't allow.
+const isSeedream55 = () => modelSelect.value.startsWith("seedream/5-5-");
+const hasImageFormat = () => isSeedreamPro() || isSeedream55();
+const SEEDREAM55_SIZES = [
+  ["1K", "1K"],
+  ["1.5K", "1.5K"],
+  ["2K", "2K"],
+  ["3K", "3K (~8 MP)"],
+];
+// A Seedream run's quality/size tier as the form shows it (5.5 sends `size`).
+function imageTier(input) {
+  return (
+    input?.size ||
+    input?.quality ||
+    (String(input?.model || "").includes("5-5-") ? "2K" : "basic")
+  );
+}
 
 // Quality tiers resolve to different output sizes per family:
 // Lite: basic=2K, high=4K.  Pro: basic=1K, high=2K.
@@ -3649,11 +3631,23 @@ const QUALITY_LABELS = {
   pro: { basic: "Basic (1K)", high: "High (2K)" },
 };
 
+// Fill the quality select for the active Seedream family: basic/high (Lite, Pro)
+// or the 5.5 size tiers. Keeps the current choice when the new set has it.
 function setQualityLabels() {
+  const s55 = isSeedream55();
+  document.getElementById("qualityLabel").textContent = s55 ? "Size" : "Quality";
   const tier = modelSelect.value.includes("5-pro") ? "pro" : "lite";
-  for (const opt of qualitySelect.options) {
-    opt.textContent = QUALITY_LABELS[tier][opt.value] || opt.value;
-  }
+  const values =
+    s55 ? SEEDREAM55_SIZES : (
+      ["basic", "high"].map((v) => [v, QUALITY_LABELS[tier][v]])
+    );
+  const cur = qualitySelect.value;
+  qualitySelect.innerHTML = "";
+  for (const [v, label] of values) qualitySelect.appendChild(new Option(label, v));
+  qualitySelect.value =
+    values.some(([v]) => v === cur) ? cur
+    : s55 ? "2K"
+    : "basic";
 }
 
 function setAspectOptions(values, preferred = "16:9") {
@@ -3708,6 +3702,7 @@ const KIE_FORM_FIELDS = [
   "aspect_ratio",
   "quality",
   "output_format",
+  "background",
   "duration",
 ];
 let kieForm = serverSettings.kieForm || {}; // model id → { field id: value }
@@ -3836,7 +3831,6 @@ function applyModelUI() {
   const h3 = isH3();
   const kling = isKling();
   const wan = isWan();
-  const magi = isMagi();
   // Reference video/audio belong to Seedance and to H3's reference-to-video only.
   for (const id of ["videoField", "audioField"]) {
     document.getElementById(id).classList.toggle("hidden", !usesRefMedia());
@@ -3851,11 +3845,10 @@ function applyModelUI() {
     .classList.toggle("hidden", seedream || h3 || kling);
   document
     .getElementById("webSearchField")
-    .classList.toggle("hidden", seedream || h3 || kling || wan || magi);
-  // Magi 2 has generate_audio but documents neither web_search nor nsfw_checker.
+    .classList.toggle("hidden", seedream || h3 || kling || wan);
   document
     .getElementById("nsfwField")
-    .classList.toggle("hidden", h3 || kling || magi);
+    .classList.toggle("hidden", h3 || kling);
   document
     .getElementById("keepSoundField")
     .classList.toggle("hidden", !isKlingRef());
@@ -3896,10 +3889,10 @@ function applyModelUI() {
     : wan ?
       `(up to ${lim.image} — mention as Image1, Image2 …; videos Video1 …, audio Audio1 …)`
     : "(drag files or URLs in, or click to browse)";
-  // H3 and Magi 2 image-to-video take no aspect_ratio — the frames decide it.
+  // H3 image-to-video takes no aspect_ratio — the frames decide it.
   document
     .getElementById("aspectField")
-    .classList.toggle("hidden", isH3I2V() || isMagiI2V());
+    .classList.toggle("hidden", isH3I2V());
   // Seedance video models make reference images and first/last frames mutually
   // exclusive, so a toggle chooses which set is shown. `refsHidden` hides
   // reference images (text-to-image, or any Seedance model in frames mode); the
@@ -3919,24 +3912,28 @@ function applyModelUI() {
   document
     .getElementById("returnLastFrameField")
     .classList.toggle("hidden", !frames);
-  // Output format applies to Seedream Pro (png/jpeg) and Seedance 2.5 (mp4/mov).
-  const showFormat = isSeedreamPro() || frames;
+  document
+    .getElementById("backgroundField")
+    .classList.toggle("hidden", !isSeedream55());
+  // Output format applies to Seedream Pro / 5.5 (png/jpeg) and Seedance 2.5 (mp4/mov).
+  const showFormat = hasImageFormat() || frames;
   document
     .getElementById("formatField")
     .classList.toggle("hidden", !showFormat);
   if (frames) setFormatOptions(VIDEO_FORMATS, "mp4");
-  else if (isSeedreamPro()) setFormatOptions(IMAGE_FORMATS, "png");
+  else if (hasImageFormat()) setFormatOptions(IMAGE_FORMATS, "png");
   if (seedream) setQualityLabels();
+  const s55i2i = isSeedream55() && isI2I();
   setAspectOptions(
-    seedream ? IMAGE_ASPECTS
+    s55i2i ? ["auto", ...IMAGE_ASPECTS]
+    : seedream ? IMAGE_ASPECTS
     : kling ? KLING_ASPECTS
     : wan ? WAN_ASPECTS
-    : magi ? MAGI_ASPECTS
     : hasAdaptiveAspect() ? VIDEO_ASPECTS_ADAPTIVE
     : VIDEO_ASPECTS,
     // 2.5, H3 reference-to-video and Wan 3.0 document adaptive as the default
     frames || isH3Ref() || wan ? "adaptive"
-    : kling ? "auto"
+    : kling || s55i2i ? "auto"
     : "16:9",
   );
   if (h3) {
@@ -3945,8 +3942,6 @@ function applyModelUI() {
     setResolutionOptions(KLING_RESOLUTIONS, "720p");
   } else if (wan) {
     setResolutionOptions(WAN_RESOLUTIONS, "720P");
-  } else if (magi) {
-    setResolutionOptions(MAGI_RESOLUTIONS, "1080p");
   } else {
     setResolutionOptions(SEEDANCE_RESOLUTIONS, "720p");
     // Disable any resolution above this model's ceiling; if the current selection
@@ -3968,7 +3963,7 @@ function applyModelUI() {
   // 2s); the other video models cap at 15s.
   const durInput = document.getElementById("duration");
   durInput.min = wan ? 2 : kling ? 3 : 4;
-  durInput.max = frames || kling || wan || magi ? 30 : 15;
+  durInput.max = frames || kling || wan ? 30 : 15;
   if (Number(durInput.value) > Number(durInput.max))
     durInput.value = durInput.max;
   updatePromptCount(); // the cap depends on the selected model
@@ -7781,7 +7776,7 @@ async function pollComfyJob(job) {
 
 // --- prompt length counter -----------------------------------------------
 // Caps per the model docs: Seedance 20,000 (2.5: 20,480); Seedream Lite 3,000; Pro
-// 5,000; MiniMax H3 7,000; Kling 4.0 8,000; Magi 2 15,000.
+// and 5.5 5,000; MiniMax H3 7,000; Kling 4.0 8,000.
 const promptEl = document.getElementById("prompt");
 const promptCount = document.getElementById("promptCount");
 const promptCapHint = document.getElementById("promptCapHint");
@@ -7789,10 +7784,9 @@ const promptCapHint = document.getElementById("promptCapHint");
 function promptCap() {
   if (isH3()) return 7000;
   if (isKling()) return 8000;
-  if (isMagi()) return 15000;
   if (is25()) return 20480;
   if (!isSeedream()) return 20000;
-  return isSeedreamPro() ? 5000 : 3000;
+  return isSeedreamPro() || isSeedream55() ? 5000 : 3000;
 }
 
 function updatePromptCount() {
@@ -12770,11 +12764,14 @@ function collectInput(resolved, prompt = promptEl.value) {
       model: modelSelect.value,
       prompt,
       aspect_ratio: aspectSelect.value,
-      quality: qualitySelect.value,
       nsfw_checker: document.getElementById("nsfw_checker").checked,
     };
+    if (isSeedream55()) {
+      input.size = qualitySelect.value;
+      input.background = document.getElementById("background").value;
+    } else input.quality = qualitySelect.value;
     if (isI2I()) input.image_urls = resolved.image;
-    if (isSeedreamPro())
+    if (hasImageFormat())
       input.output_format = document.getElementById("output_format").value;
     return input;
   }
@@ -12828,30 +12825,6 @@ function collectInput(resolved, prompt = promptEl.value) {
       if (resolved.video?.length || lists.video.localIds().length)
         input.keep_original_sound =
           document.getElementById("keep_original_sound").checked;
-    }
-    return input;
-  }
-  // Magi 2: generate_audio but no web_search / nsfw_checker, and each mode sends
-  // only its own media fields. image-to-video takes no aspect_ratio.
-  if (isMagi()) {
-    const input = {
-      model: modelSelect.value,
-      prompt,
-      duration: Number(durEl.value),
-      resolution: resolutionSelect.value,
-      generate_audio: document.getElementById("generate_audio").checked,
-    };
-    if (isMagiI2V()) {
-      if (resolved.firstFrame?.[0])
-        input.first_frame_url = resolved.firstFrame[0];
-      if (resolved.lastFrame?.[0]) input.last_frame_url = resolved.lastFrame[0];
-    } else {
-      input.aspect_ratio = aspectSelect.value;
-    }
-    if (isMagiRef()) {
-      input.reference_image_urls = resolved.image;
-      input.reference_video_urls = resolved.video;
-      input.reference_audio_urls = resolved.audio;
     }
     return input;
   }
@@ -12982,16 +12955,23 @@ async function submitKieRuns(fromSaved, plan) {
     return fail("Remove the failed file(s) before generating.");
   if (isI2I() && !lists.image.items.some((i) => i.status === "ready"))
     return fail("Seedream image-to-image needs at least one reference image.");
+  if (isSeedream55()) {
+    if (qualitySelect.value === "3K" && aspectSelect.value === "auto")
+      return fail("Seedream 5.5 at 3K needs a fixed aspect ratio — pick one instead of auto.");
+    if (
+      document.getElementById("background").value === "transparent" &&
+      outputFormatSelect.value !== "png"
+    )
+      return fail("A transparent background needs PNG output — switch Format to PNG.");
+    if (isI2I() && lists.image.items.filter((i) => i.status === "ready").length > 10)
+      return fail("Seedream 5.5 takes at most 10 input images.");
+  }
   const ready = (kind) => lists[kind].items.some((i) => i.status === "ready");
   if (isH3I2V() && !ready("firstFrame") && !ready("lastFrame"))
     return fail("MiniMax H3 image-to-video needs a first frame, a last frame, or both.");
   // The API rejects a reference-to-video run carrying only audio.
   if (isH3Ref() && !ready("image") && !ready("video"))
     return fail("MiniMax H3 reference-to-video needs at least one reference image or video.");
-  if (isMagiI2V() && !ready("firstFrame"))
-    return fail("Magi 2 image-to-video needs a first frame (the last frame is optional).");
-  if (isMagiRef() && !ready("image") && !ready("video") && !ready("audio"))
-    return fail("Magi 2 reference-to-video needs at least one reference image, video or audio file.");
   if (isKlingKey()) {
     // Total frames (first + middle + last) are capped by the duration.
     const secs = Number(document.getElementById("duration").value) || 5;
@@ -13033,7 +13013,7 @@ async function submitKieRuns(fromSaved, plan) {
       );
   }
   // Too many references, or too much reference video, is rejected by the API.
-  if (isSeedanceVideo() || isH3Ref() || isKling() || isWan() || isMagiRef()) {
+  if (isSeedanceVideo() || isH3Ref() || isKling() || isWan()) {
     const lim = refLimits();
     const count = (kind) =>
       lists[kind].items.filter((i) => i.status === "ready").length;
@@ -13055,16 +13035,6 @@ async function submitKieRuns(fromSaved, plan) {
       return fail(
         `Reference videos total ${Math.round(refVideoSeconds())}s — this model's limit is ${lim.secs}s.`,
       );
-    // Magi 2 caps reference audio at the same total.
-    if (isMagiRef()) {
-      const audioSecs = lists.audio.items
-        .filter((i) => i.status === "ready")
-        .reduce((sum, i) => sum + (i.durationSec || 0), 0);
-      if (audioSecs > lim.secs)
-        return fail(
-          `Reference audio totals ${Math.round(audioSecs)}s — this model's limit is ${lim.secs}s.`,
-        );
-    }
     // Per-file length / size / frame size.
     if (usesRefMedia()) {
       const problems = refFileProblems();
@@ -13086,9 +13056,8 @@ async function submitKieRuns(fromSaved, plan) {
   // kie.ai's own message for this is just "This field is required".
   if (isKling() && runs.some((r) => !r.prompt.trim()))
     return fail("Kling 4.0 needs a prompt.");
-  // Magi 2 image-to-video may run without one (it animates the frame); the others can't.
-  if ((isMagiT2V() || isMagiRef()) && runs.some((r) => !r.prompt.trim()))
-    return fail("Magi 2 needs a prompt in this mode.");
+  if (isSeedream55() && runs.some((r) => r.prompt.trim().length < 5))
+    return fail("Seedream 5.5 needs a prompt of at least 5 characters.");
   const longest = runs.reduce((a, r) => (r.prompt.length > a.prompt.length ? r : a));
   if (longest.prompt.length > promptCap()) {
     setError(
@@ -13975,8 +13944,7 @@ function openHistoryLightbox(entry, outIndex = 0) {
 function creditCategory(model) {
   const m = model || "bytedance/seedance-2";
   if (m.startsWith("comfy:")) return "ComfyUI (local)";
-  if (m.startsWith("seedream/"))
-    return m.includes("5-pro") ? "Seedream Pro" : "Seedream Lite";
+  if (m.startsWith("seedream/")) return seedreamLabel(m);
   if (m.startsWith("minimax-h3/")) return "MiniMax H3";
   if (m.startsWith("kling-4.0/")) return "Kling 4.0";
   if (m === "wan/3-0-video") return "Wan 3.0";
@@ -14078,7 +14046,9 @@ function buildHistDetails(entry, input, comfyEntry, isImg) {
   } else if (isImg) {
     push("Aspect ratio", input.aspect_ratio);
     push("Quality", input.quality);
+    push("Size", input.size);
     push("Format", input.output_format);
+    if (input.background !== "auto") push("Background", input.background);
     push("Seed", input.seed);
   } else {
     push("Resolution", input.resolution);
@@ -14788,7 +14758,7 @@ function renderHistory(entries) {
       meta.append(`${rt}${proj}`);
     } else if (isImg) {
       meta.textContent =
-        `${date} · ${seedreamLabel(input.model)} · ${input.quality || "basic"} · ${input.aspect_ratio || "?"}` +
+        `${date} · ${seedreamLabel(input.model)} · ${imageTier(input)} · ${input.aspect_ratio || "?"}` +
         `${cost}${rt}${proj}`;
     } else {
       const variant =
@@ -15262,10 +15232,16 @@ async function applyEntry(entry) {
   }
 
   // A run finalized from a 2.5 draft re-imports as a plain Seedance 2.5 run.
-  modelSelect.value =
+  const wantModel =
     input.model === DRAFT_FINAL_MODEL ? "bytedance/seedance-2-5" : (
       input.model || "bytedance/seedance-2"
     );
+  // A model GENie no longer offers (e.g. Magi 2, gone from kie.ai) can't be re-imported.
+  if (![...modelSelect.options].some((o) => o.value === wantModel)) {
+    setError(`${videoModelLabel(wantModel)} is no longer available, so this run can't be re-imported.`);
+    return;
+  }
+  modelSelect.value = wantModel;
   seedanceDraftEl.checked = input.draft === true;
   // Restore the 2.5 image-source mode (frames if the entry saved either keyframe).
   const savedMode =
@@ -15282,7 +15258,11 @@ async function applyEntry(entry) {
   // default; only override when the saved entry recorded one.
   if (input.resolution) resolutionSelect.value = input.resolution;
   if (input.aspect_ratio) aspectSelect.value = input.aspect_ratio;
-  qualitySelect.value = input.quality || "basic";
+  // applyModelUI filled this family's tiers (basic/high, or 5.5's sizes).
+  const tier = imageTier(input);
+  if ([...qualitySelect.options].some((o) => o.value === tier))
+    qualitySelect.value = tier;
+  if (input.background) document.getElementById("background").value = input.background;
   // applyModelUI already set the format options + default for this model; only
   // override when the saved entry recorded one.
   if (input.output_format) outputFormatSelect.value = input.output_format;

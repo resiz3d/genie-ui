@@ -12,15 +12,12 @@ heading for that version with the date, commit, then tag the commit `vX.Y.Z`.
 
 ### Added
 
-- **Magi 2.** Sand AI's video model through kie.ai, as three Model picker entries:
-  text-to-video, image-to-video (a first frame, optionally a last frame) and
-  reference-to-video (up to 10 images, 5 videos and 5 audio clips). 1080p, 4–30s,
-  with a Generate audio switch. The cost estimate uses kie.ai's flat 17.6 credits per
-  second. API notes in [`docs/kie-api/magi-2.md`](docs/kie-api/magi-2.md).
-- **Magi 2 guide for ✨ Revise with AI.** Pick it under Guide: the LLM writes Magi's
-  reference names (Image 1, Video 1, Audio 1 …) and a specific, detailed prompt in a
-  fixed order — References, Scene, a timed Action beat list, Sound, Style. See
-  [`docs/MAGI-PROMPTING.md`](docs/MAGI-PROMPTING.md).
+- **Seedream 5.5.** ByteDance's newest image model through kie.ai, as two Model
+  picker entries: text-to-image and image-to-image (1–10 input images). A **Size**
+  choice of 1K / 1.5K / 2K / 3K (about 8 MP) replaces Quality, plus PNG/JPEG and a
+  **Background** of auto, transparent (PNG only) or opaque. Image-to-image adds an
+  *auto* aspect ratio, which 3K doesn't allow. API notes in
+  [`docs/kie-api/seedream-5-5.md`](docs/kie-api/seedream-5-5.md).
 - **Preview: HQ settings in the form.** With Preview: HQ picked, a video workflow
   that doesn't have the Model Preview Override gets a **Live Preview (HQ)** section:
   tiny VAE, max size, JPEG quality, clip fps, frames per preview and *Hide the stock
@@ -37,6 +34,13 @@ heading for that version with the date, commit, then tag the commit `vX.Y.Z`.
 - **Delete a project with its media.** The delete-project dialog has a box to delete
   the project's gallery media, history and everything in its output folder instead of
   moving them to Default. Saved prompts and variables still move to Default.
+
+### Fixed
+
+- **Unknown models are refused, not swapped.** The server used to send any model it
+  didn't recognize as Seedance 2, so a page newer than the running server could
+  start a paid video run nobody asked for. It now answers 400 with a message to
+  restart the server.
 
 ## [1.6.2] - 2026-11-14
 

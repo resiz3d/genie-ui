@@ -87,7 +87,7 @@ GENie starts itself, any **OpenAI-compatible** server, or **kie.ai**'s chat mode
   list from a short description; you edit the shots, and it writes the rest of each
   prompt around them.
 - **✨ Revise with AI** — say what to change in a prompt and get it rewritten, following
-  the prompting guide for the model you're on (Seedance, Kling, MiniMax, Magi 2, Qwen Edit).
+  the prompting guide for the model you're on (Seedance, Kling, MiniMax, Qwen Edit).
   Each project keeps a history of its revisions: the prompt before, what you asked, and
   the result.
 - **✨ Analyze images** — fills in a subject's definition from its reference images.
@@ -138,9 +138,8 @@ Model picker; skip it and GENie is a pure ComfyUI front-end.
 
 - **Models** — **Seedance 2.5 / 2 / 2 Fast / 2 Mini**, **Kling 4.0** (reference-to-video
   and keyframe-to-video), **MiniMax H3 / Hailuo 03** (text-, image- and
-  reference-to-video), **Wan 3.0 / 3.0 Prime**, **Magi 2** (text-, image- and
-  reference-to-video), and **Seedream 5.0** (image-to-image and
-  text-to-image). The form adapts to each. Local copies of the model docs live in
+  reference-to-video), **Wan 3.0 / 3.0 Prime**, and **Seedream 5.0 / 5.5**
+  (image-to-image and text-to-image). The form adapts to each. Local copies of the model docs live in
   [`docs/kie-api/`](docs/kie-api/README.md).
 - **Reference hosting** — dropped files are saved locally and uploaded to kie.ai only at
   generate time, so its short-lived URLs never matter; re-runs re-host automatically.
@@ -330,7 +329,7 @@ shared password meant for a trusted home network, not per-user accounts.
 
 | Endpoint | What it does |
 | --- | --- |
-| `POST /api/create` | Builds the `bytedance/seedance-2` payload and calls `createTask`. |
+| `POST /api/create` | Forwards `{ model, ...input }` to `createTask`; unknown models are rejected (400), never swapped. |
 | `GET /api/status?taskId=...` | Proxies `recordInfo` so the UI can poll for the result. |
 | `GET /api/credits` | Proxies the account credit balance. |
 | `GET/POST /api/projects`, `PUT/DELETE /api/projects/:id` | Project CRUD; delete moves contents to Default (`?content=delete` deletes its gallery, history and folders instead; prompts and variables still move). |
