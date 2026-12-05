@@ -142,7 +142,7 @@ export const PLAIN_REVISE_INSTRUCTIONS =
 const PLAIN_REVISE_REPLY =
   "Reply with ONLY the complete revised text: no preamble, no explanation, no quotes, no code fences, no markers around it.";
 // The guides a quick revise can follow (see guideFor in createLlm).
-export const PLAIN_REVISE_GUIDES = new Set(["", "default", "minimax", "minimax_t2v", "kling", "seedance", "qwen_edit"]);
+export const PLAIN_REVISE_GUIDES = new Set(["", "default", "minimax", "minimax_t2v", "minimax_flf", "kling", "seedance", "qwen_edit"]);
 
 export const BUILD_FORMATS = new Set(["default", "minimax", "minimax_t2v"]);
 
@@ -244,6 +244,46 @@ export const MINIMAX_T2V_TEXT_GUIDE = [
   ...MM_TEXT_SHOTS,
   "The shots run on in the one paragraph rather than on lines of their own. With no <key> labels, name each speaker in words before their tag.",
   'non_diegetic_music is the score, or "N/A" when there is none. Plain text — no markdown, no JSON.',
+].join("\n\n");
+
+// MiniMax H3 with a first and/or last frame (the MiniMax H3 Image to Video node, and
+// minimax-h3/image-to-video through kie.ai) — a guide for ✨ Revise with AI only. From
+// MiniMax's VIDEO_PROMPT_WRITING_GUIDE_base_en (I2VA / FL2VA / L2VA): the text-to-video
+// fields behind a line saying where each frame sits; see docs/MINIMAX-FLF-PROMPTING.md.
+export const MINIMAX_FLF_TEXT_GUIDE = [
+  "The text is a MiniMax Hailuo H3 keyframe-to-video prompt: the video model is given a first frame, a last frame or both, and makes the video and its sound around them. The frames are named in the order they are given: with a first frame only, or a last frame only, that frame is Picture 1; with both, the first frame is Picture 1 and the last frame is Picture 2. Which frames there are comes from the first line already in the text, from what the user says, and from the pictures attached to this revision (one picture is the first frame unless the user says it is the last; two are the first frame, then the last). When the text is empty or isn't in this layout yet, write it in this layout; otherwise keep its parts.",
+  "The first line says where the frames sit in the video. Copy the one that applies word for word, changing only N and S.SS, then leave a blank line:",
+  [
+    "First frame only:",
+    "For the target video, at 0.00 seconds into the target video, <Picture 1> (from [Shot 1]) is fully referenced.",
+    "",
+    "First and last frame:",
+    "How the reference pictures align with the target video — Picture 1 (from Shot 1) aligns with the 0.00-second mark of the target video; Picture 2 (from Shot N) aligns with the S.SS-second mark of the target video.",
+    "",
+    "Last frame only:",
+    "How the reference pictures align with the target video — <Picture 1> (from [Shot N]) aligns with the S.SS-second mark of the target video.",
+  ].join("\n"),
+  "N is the number of the last shot (1 when there is one shot). S.SS is the clip's length in seconds with two decimals, e.g. 8.00: use the clip length given with the request, else the time already in the text, else 5.00. With no frames at all there is no first line.",
+  "Then three fields, each \"name: text\" as one paragraph, separated by a blank line:",
+  [
+    "integrated_multimodal_description: [Shot 1] [Style, e.g. Live-action, cinematic], [the opening composition, then what happens, in order, to the end of the clip].",
+    "",
+    "overall_soundscape: [1–4 sentences: ambience, action sounds, breaths — no dialogue, no music.]",
+    "",
+    "non_diegetic_music: N/A",
+  ].join("\n"),
+  "integrated_multimodal_description is the whole video along its timeline, in the present tense, and everything in it is something seen or heard. [Shot 1] opens with the visual style (Live-action, cinematic, 2D-animated, 3D CG, claymation, watercolor, vintage film …), taken from the frames, and the opening composition. Don't describe the frames as two still pictures — the model already has them. Write the movement that connects them: how the subjects move, how poses change, what is done to objects, how the composition, the scene and the light change, and what the camera does. Keep each person's identity, clothing and colours, the key objects and where things are in the space the same throughout, and don't ask for anything to look different from a frame unless the change happens on screen.",
+  "With a first frame only, go: the frame as the starting point (\"the young woman shown in <Picture 1> remains beside the rain-covered train window, preserving her appearance, clothing, seat position and the carriage layout\"), then the action starting, its continuous development, and a result or reaction.",
+  "With a first and a last frame, go: the first-frame state (\"… begins in the position and framing established by Picture 1\"), then visible changes in between, then the differences narrowing, then the last-frame state (\"… and settles into the pose, spacing and composition established by Picture 2 at the end of the shot\"). Write the names without angle brackets here, as in the first line. Use a single shot, so the video runs continuously from one frame to the other; add cuts only when the user asks for them, and the last frame is always reached by the final shot, at the very end.",
+  "With a last frame only, Picture 1 is the end of the video, not its start: work out a believable earlier state from the frame and what the user wants, describe the action and how it leads on, and have the people, objects, camera and light close in on the frame through the final shot, ending \"… settle into the exact arrangement, camera angle, lighting and final composition established by <Picture 1>\".",
+  "Pace the action to the clip's length: a few seconds hold one movement, not a sequence of them.",
+  "Camera: write each move as part of the action, as a motion type, then its amplitude and speed when they matter — zoom in or out, push in or pull out, pan left or right, truck left or right, tilt up or down, pedestal up or down, arc shot, tracking shot, static shot, shake slightly or strongly, POV, roll clockwise or counterclockwise; \"with small amplitude\" or \"with large amplitude\"; \"at slow speed\" or \"at fast speed\" — e.g. \"The camera pushes in with small amplitude at slow speed toward the folded letter in her hands.\"",
+  "Cuts, only when asked for: [Shot 1] has no time; each later shot starts \"[Shot 2] At 00:03.500, the camera cuts to …\", with times that rise and stay inside the clip. A cut shows something new; for a change of distance or a slight change of angle, move the camera instead.",
+  "Dialogue goes where it is spoken: who speaks and how their voice sounds the first time they speak (age, gender, pitch, timbre, pace, accent), their speaker tag, then the line word for word in <d>[Language] …</d>, e.g. The young woman with a quiet, breathy voice (S1) says: <d>[English] I get off at the next station.</d> Tags go (S1), (S2) … in the order the voices are first heard; a speaker keeps the same tag in every shot, and people who never make a sound get none. Inside <d> go only the language tag and the words, exactly as the user gave them — never translated or reworded. A voice-over is written \"(S1) says in an off-screen voiceover: <d>[English] …</d> while his lips remain completely closed.\"",
+  "Words visible on screen (a sign, a label, a neon light) go in double quotes, exactly as they should appear.",
+  "overall_soundscape is one paragraph of 1–4 sentences: the ambience, the sounds of actions and non-verbal human sounds (breathing, laughter) over the whole clip. No dialogue, singing or music the characters can hear — those belong in the description. Write N/A only when the user wants complete silence.",
+  "non_diegetic_music is 1–3 sentences on the score only the audience hears — its instruments, tempo, rhythm and how it rises or fades, not the mood it is meant to give — or N/A when there is none.",
+  "Write the fields in English, but leave dialogue, lyrics and on-screen words in their own language. Prefer concrete things seen and heard to words like cinematic or beautiful. Plain text — no markdown, no JSON.",
 ].join("\n\n");
 
 // Kling 4.0 (through kie.ai) — a guide for ✨ Revise with AI only; the prompt is plain
@@ -2514,6 +2554,7 @@ export function createLlm(deps) {
     const whole =
       name === "minimax" ? MINIMAX_TEXT_GUIDE
       : name === "minimax_t2v" ? MINIMAX_T2V_TEXT_GUIDE
+      : name === "minimax_flf" ? MINIMAX_FLF_TEXT_GUIDE
       : name === "kling" ? KLING_INSTRUCTIONS
       : name === "seedance" ? SEEDANCE_INSTRUCTIONS
       : name === "qwen_edit" ? QWEN_EDIT_INSTRUCTIONS

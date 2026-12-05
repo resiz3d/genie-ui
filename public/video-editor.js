@@ -80,6 +80,7 @@
           <span class="ve-frames-actions">
             <button type="button" class="btn-secondary ve-fdownload" disabled title="Download the picked frames as PNG files">⬇ Download</button>
             <button type="button" class="btn-secondary ve-fsaveas" disabled title="Choose where on this device to save the picked frames as PNG files">💾 Save as…</button>
+            <button type="button" class="btn-secondary ve-fcopy" disabled title="Copy the picked frame to the clipboard as an image">📋 Copy to clipboard</button>
             <button type="button" class="btn-secondary ve-fsave" disabled title="Save the picked frames to the project's gallery as images">Save to gallery</button>
           </span>
         </div>
@@ -184,7 +185,7 @@
     "name", "drop", "file", "editor", "clips", "prepend", "append", "work", "scrub",
     "track", "pos", "result", "play", "start", "end", "in", "out", "cut", "count",
     "restore", "cuts", "mix", "size", "fit", "msg", "err", "reset", "cancel", "save",
-    "saveas", "import", "pick", "lastframe", "fcount", "fclear", "fdownload", "fsaveas", "fsave",
+    "saveas", "import", "pick", "lastframe", "fcount", "fclear", "fdownload", "fsaveas", "fcopy", "fsave",
     "fstrip", "target", "overwrite", "thint", "proj", "popen", "psave", "exports", "split",
     "fx", "plugin-actions", "gsave",
   ])
@@ -327,6 +328,7 @@
     const picked = picks.some((p) => p.clip === st && p.n === n);
     el.pick.textContent = picked ? "✓ Picked — unpick" : "＋ Pick frame";
     el.pick.classList.toggle("on", picked);
+    renderCopy();
     for (const t of el.fstrip.children) {
       const p = picks[Number(t.dataset.k)];
       t.classList.toggle("cur", !!p && p.clip === st && p.n === n);
@@ -1236,6 +1238,7 @@
     el.fclear.classList.toggle("hidden", !c);
     el.fdownload.disabled = !c;
     el.fsaveas.disabled = !c;
+    renderCopy();
     if (!savingFrames) {
       el.fsave.disabled = !todo;
       el.fsave.textContent =
@@ -1317,6 +1320,35 @@
       a.remove();
       setTimeout(() => URL.revokeObjectURL(a.href), 10000);
       await sleep(250); // browsers drop rapid-fire downloads
+    }
+  }
+
+  // The clipboard holds one image: the only pick, or with several, the picked frame on
+  // screen. Needs a secure page (localhost / https) — over plain http on a phone the
+  // browser has no image clipboard, so the button says why instead.
+  const canCopy = () => !!(navigator.clipboard?.write && window.ClipboardItem);
+  const copyTarget = () =>
+    picks.length === 1 ? picks[0] : picks.find((p) => live() && p.clip === st && p.n === st.cur);
+  function renderCopy() {
+    const p = copyTarget();
+    el.fcopy.disabled = !p || !canCopy();
+    el.fcopy.title =
+      !canCopy() ? "This browser can't copy images here — copying needs localhost or an https page"
+      : p ? `Copy ${frameFile(p)} to the clipboard as an image`
+      : picks.length ? "Go to one of the picked frames to copy it — the clipboard holds one image"
+      : "Copy the picked frame to the clipboard as an image";
+  }
+
+  async function copyFrame() {
+    const p = copyTarget();
+    if (!p || !canCopy()) return;
+    showErr("");
+    try {
+      // Chrome only puts image/png on the clipboard; the picks are PNGs already.
+      await navigator.clipboard.write([new ClipboardItem({ "image/png": p.blob })]);
+      showStatus(`Copied ${frameFile(p)} to the clipboard.`);
+    } catch (err) {
+      showErr(`Copying failed: ${err.message || err}`);
     }
   }
 
@@ -2055,6 +2087,7 @@
   el.fsave.addEventListener("click", saveFrames);
   el.fdownload.addEventListener("click", downloadFrames);
   el.fsaveas.addEventListener("click", saveFramesAs);
+  el.fcopy.addEventListener("click", copyFrame);
   el.fclear.addEventListener("click", () => {
     if (picks.length && confirm("Unpick all frames?")) {
       picks = [];

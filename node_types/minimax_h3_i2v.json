@@ -1,0 +1,31 @@
+{
+  "_comment": "MiniMax H3 Image to Video (first/last-frame video, the fl2va model). `prompt` is followed through any primitive to the editable text; width/height usually come from a Resolution Selector and `length` from a Math Expression over a duration Float, each with its own section. `first_frame` and `last_frame` are plain optional IMAGE inputs — either, both or neither may be wired (neither is text-to-video) — so each is a single-file collection with an `exact` wire. A frame left empty in the form keeps the export's own picture, and a loader exported with no file name is unwired, so the run goes without that frame.",
+  "nodes": {
+    "MiniMaxH3ImageToVideo": {
+      "display_name": "MiniMax H3 Image to Video",
+      "recognize": {
+        "variants": [
+          {
+            "match": [{ "when": "any" }],
+            "group": "Prompt",
+            "expose": {
+              "prompt": { "name": "prompt", "label": "Prompt", "control": "text", "multiline": true, "width": "full", "order": 1 }
+            },
+            "references": [
+              {
+                "name": "first_frame", "kind": "image", "label": "First Frame (optional)", "max": 1, "order": 3,
+                "loader": { "class_type": "LoadImage", "input": "image" },
+                "wires": [{ "prefix": "first_frame", "slot": 0, "exact": true }]
+              },
+              {
+                "name": "last_frame", "kind": "image", "label": "Last Frame (optional)", "max": 1, "order": 3.1,
+                "loader": { "class_type": "LoadImage", "input": "image" },
+                "wires": [{ "prefix": "last_frame", "slot": 0, "exact": true }]
+              }
+            ]
+          }
+        ]
+      }
+    }
+  }
+}

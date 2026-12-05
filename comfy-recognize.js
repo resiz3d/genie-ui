@@ -147,6 +147,14 @@ function traceEditable(workflow, nodeTypes, nodeId, inputKey, seen = new Set(), 
   return inputs.flatMap((k) => traceEditable(workflow, nodeTypes, srcId, k, seen, via));
 }
 
+// True when traced leaves are different places holding different numbers — the
+// branches of a switch, each with its own value — rather than copies of one value.
+function isNumberChoice(leaves) {
+  const places = new Set(leaves.map((l) => `${l.id}.${l.input}`));
+  if (places.size < 2 || leaves.some((l) => l.type !== "number")) return false;
+  return new Set(leaves.map((l) => l.value)).size > 1;
+}
+
 // --- Match predicates (closed set) ------------------------------------------
 // Each variant's `match` is an array of predicates; the variant claims a node
 // when ANY predicate passes (OR). New node entries choose from these; they don't
@@ -266,10 +274,15 @@ export function recognizeWorkflow(workflow, nodeTypes) {
   const usedNames = new Map(); // base name → count, for de-duping
 
   // Stable order: by numeric node id when possible, so control order is
-  // deterministic before per-control `order` hints re-sort in the UI.
+  // deterministic before per-control `order` hints re-sort in the UI. Subgraph ids
+  // ("23:2", "23:16") compare number-aware too, so they keep the graph's order —
+  // as text "23:16" came first, and a re-export with plain ids then swapped which
+  // node got `clip_name` vs `clip_name_2` under the same saved settings.
   const ids = Object.keys(workflow).sort((a, b) => {
     const na = Number(a), nb = Number(b);
-    return Number.isFinite(na) && Number.isFinite(nb) ? na - nb : String(a).localeCompare(String(b));
+    return Number.isFinite(na) && Number.isFinite(nb) ?
+        na - nb
+      : String(a).localeCompare(String(b), undefined, { numeric: true });
   });
 
   // Pre-pass: dynamic reference collections (1+ images/videos/audio wired into a
@@ -357,6 +370,12 @@ export function recognizeWorkflow(workflow, nodeTypes) {
       const via = [];
       const leaves = traceEditable(workflow, nodeTypes, nodeId, inputKey, new Set(), via);
       if (!leaves.length) continue; // graph-driven, nothing editable — skip silently
+      // A switch between two different numbers (20 steps, or 8 with a Lightning LoRA)
+      // is a choice, not copies of one value: one box would overwrite both. The switch's
+      // own entry exposes each branch (logic.json); failing that, the primitives behind
+      // it get their standalone controls below. Text is left alone — a prompt's copies
+      // may differ only because one was left stale.
+      if (isNumberChoice(leaves)) continue;
       handledNodeIds.add(String(nodeId)); // exposed a control on this node
       // …and surfaced these nodes' values (a provider, or what the value passed through)
       for (const id of via) handledNodeIds.add(id);

@@ -20,6 +20,7 @@ reference, these were built against:
 | Krea2 | `krea2_turbo_fp8_scaled` | `qwen3vl_4b_fp8_scaled` | `qwen_image_vae` |
 | MiniMax H3 Ref2Video (Basic) | `minimax_h3_fastvideo_vsa_datafree_1300step_4step_int8_convrot` | `qwen3vl_32b_minimax_h3_nvfp4_awq` | `minimax_h3_video_vae_fp16` + `minimax_h3_audio_vae_fp32` |
 | MiniMax H3 Ref2Video (Advanced) | `Minimax-h3_Singularity_ref2va_Pruned_v1.3_int8` | `qwen3vl_32b_minimax_h3_nvfp4_awq` | `minimax_h3_video_vae_fp16` + `minimax_h3_audio_vae_fp32` |
+| MiniMax H3 FLFV (first / last frame) | `minimax_h3_fl2va_pruned_int8_convrot` | `qwen3vl_32b_minimax_h3_nvfp4_awq` | `minimax_h3_video_vae_int8_convrot` + `minimax_h3_audio_vae_fp32` |
 | Qwen Image 2.1 Image Edit | `qwen_image_2.1_int8_convrot` | `qwen3vl_8b_int8_convrot` | `qwen_image_2.1_vae_bf16` |
 | RelayVSR / RelayVSR DLSS5 | `relayvsr_x2_lightx2v_int8_convrot` | — | `relayvsr_flash_vae_x2_fp32` |
 | Z-Image Turbo | a Z-Image Turbo checkpoint (e.g. `cyberrealisticZImage_v10`) | `qwen3_4b_fp8_scaled` | `ae` |

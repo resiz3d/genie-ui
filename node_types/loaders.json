@@ -72,7 +72,7 @@
       "recognize": {
         "variants": [
           {
-            "match": [{ "when": "produces_input", "input": "audio_vae" }],
+            "match": [{ "when": "produces_input", "input": "audio_vae" }, { "when": "produces", "target": "VAEDecodeAudio.vae" }],
             "group": "Audio VAE",
             "collapsed": true,
             "expose": {

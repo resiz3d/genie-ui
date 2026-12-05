@@ -1,0 +1,26 @@
+{
+  "_comment": "MiniMax H3 Image conditioning (text-to-image, or an edit guided by reference pictures). `prompt` is usually wired through a Preview as Text and an If/Else Switch choosing between the raw prompt and a Generate Text rewrite (Replace Text drops the prompt into a task template, Extract Text from JSON pulls `expanded_caption` out of the LLM's answer); recognition follows all of it (see logic.json / text_generate.json), so the one Prompt box writes the raw text. width/height come from a Resolution Selector, which has its own section. Reference pictures are an autogrow input numbered from 1 (images.image_1 …), <Picture n> in the prompt, image_1 being the picture to edit — hence `start: 1`. Left empty, the export's own wiring (none, for text-to-image) is kept.",
+  "nodes": {
+    "MiniMaxH3ImageConditioning": {
+      "display_name": "MiniMax H3 Image Conditioning",
+      "recognize": {
+        "variants": [
+          {
+            "match": [{ "when": "any" }],
+            "group": "Prompt",
+            "expose": {
+              "prompt": { "name": "prompt", "label": "Prompt", "control": "text", "multiline": true, "width": "full", "order": 1 }
+            },
+            "references": [
+              {
+                "name": "ref_image", "kind": "image", "label": "Reference Images (optional: <Picture 1>, <Picture 2>… in the prompt)", "max": 16, "order": 3,
+                "loader": { "class_type": "LoadImage", "input": "image" },
+                "wires": [{ "prefix": "images.image_", "slot": 0, "start": 1 }]
+              }
+            ]
+          }
+        ]
+      }
+    }
+  }
+}

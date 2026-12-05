@@ -1,5 +1,5 @@
 {
-  "_comment": "Core plumbing nodes a value passes through. `value_through` lists the inputs recognition follows when another node's exposed input is wired from one of these, so the control lands on the literal(s) behind it: an If/Else Switch carries either branch (both are followed — a subgraph's prompt is exported as the same literal on each side, and both must be written), a Preview as Text carries its source. `reports_text` marks the preview as a node whose output is the text that went through it; when the prompt runs through one, GENie reads the final prompt back from the finished run (see docs/COMFYUI.md, Prompt enhancers). A switch's own `switch` is exposed only where its role is recognizable: gating a Generate Text (a prompt enhancer), or choosing the sampler's latent (a custom size vs. the size the encoder derived from the first image).",
+  "_comment": "Core plumbing nodes a value passes through. `value_through` lists the inputs recognition follows when another node's exposed input is wired from one of these, so the control lands on the literal(s) behind it: an If/Else Switch carries either branch (both are followed — a subgraph's prompt is exported as the same literal on each side, and both must be written), a Preview as Text carries its source. `reports_text` marks the preview as a node whose output is the text that went through it; when the prompt runs through one, GENie reads the final prompt back from the finished run (see docs/COMFYUI.md, Prompt enhancers). A switch's own `switch` is exposed only where its role is recognizable: gating a Generate Text (a prompt enhancer), choosing the sampler's latent (a custom size vs. the size the encoder derived from the first image), or choosing the step count (a normal count vs. a Lightning LoRA's — each branch gets its own Steps box, since a control never writes one number over two different ones; the Boolean driving the switch shows under its own title). Replace Text is followed into `replace` only — the text dropped into a template, as MiniMax H3 Image's enhancer does with its task prompt — so the template stays as exported. Extract Text from JSON is followed into `json_string`, so a prompt reaching an LLM through it still lands on the raw text; a switch whose `on_true` comes from one is a prompt enhancer too.",
   "nodes": {
     "ComfySwitchNode": {
       "display_name": "If/Else Switch",
@@ -7,10 +7,21 @@
       "recognize": {
         "variants": [
           {
-            "match": [{ "when": "consumes", "source": "TextGenerate", "input": "on_true" }],
+            "match": [
+              { "when": "consumes", "source": "TextGenerate", "input": "on_true" },
+              { "when": "consumes", "source": "JsonExtractString", "input": "on_true" }
+            ],
             "group": "Prompt Enhancer",
             "expose": {
               "switch": { "name": "prompt_enhancer", "label": "Rewrite the prompt with the LLM before encoding", "control": "toggle", "width": "full", "order": 4 }
+            }
+          },
+          {
+            "match": [{ "when": "produces", "target": "BasicScheduler.steps" }, { "when": "produces", "target": "KSampler.steps" }],
+            "group": "Steps",
+            "expose": {
+              "on_false": { "name": "steps",        "label": "Steps (switch off)", "control": "number", "width": "1/2", "order": 15 },
+              "on_true":  { "name": "steps_switch_on", "label": "Steps (switch on)",  "control": "number", "width": "1/2", "order": 15.1 }
             }
           },
           {
@@ -27,6 +38,14 @@
       "display_name": "Preview as Text",
       "value_through": { "inputs": ["source"] },
       "reports_text": true
+    },
+    "StringReplace": {
+      "display_name": "Replace Text",
+      "value_through": { "inputs": ["replace"] }
+    },
+    "JsonExtractString": {
+      "display_name": "Extract Text from JSON",
+      "value_through": { "inputs": ["json_string"] }
     }
   }
 }

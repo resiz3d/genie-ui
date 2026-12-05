@@ -1755,6 +1755,7 @@
               <option value="default">Video prompt guide (⚙ LLM settings)</option>
               <option value="minimax">MiniMax H3 Ref2Video guide</option>
               <option value="minimax_t2v">MiniMax H3 Text2Video guide</option>
+              <option value="minimax_flf">MiniMax H3 First/Last Frame guide</option>
               <option value="kling">Kling 4.0 guide</option>
               <option value="seedance">Seedance 2.5 guide</option>
               <option value="qwen_edit">Qwen Image 2.1 Edit guide</option>

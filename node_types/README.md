@@ -93,7 +93,11 @@ user drop-in can override a shipped entry — the same shipped-vs-yours idea as
   controls; everything else is left alone. If an exposed input is wired from
   another node, recognition follows the link to the editable value (see
   `value_source`); if it leads somewhere non-editable, the control is silently
-  skipped.
+  skipped. So is one that leads, through a switch, to two **different numbers** (20
+  steps, or 8 with a Lightning LoRA): that is a choice between values, not copies of
+  one, and a single box would overwrite both. The switch's own entry exposes each
+  branch instead (`logic.json`'s **Steps** variant), or the primitives behind it get
+  their standalone controls.
 
 ### `expose` control fields
 

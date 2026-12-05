@@ -12,6 +12,32 @@ heading for that version with the date, commit, then tag the commit `vX.Y.Z`.
 
 ### Added
 
+- **MiniMax H3 first/last-frame video workflows** are recognized: MiniMax H3 Image to
+  Video gives the **Prompt** box and two single-picture uploads, **First Frame** and
+  **Last Frame**. Both are optional — use either, both, or neither (text-to-video); a
+  frame left empty is simply not wired. A default workflow for it ships as
+  **MiniMax H3 FLFV**, without file names like the other defaults.
+- **MiniMax H3 First/Last Frame guide** for ✨ Revise with AI, from MiniMax's own
+  prompt-writing guide: the frame alignment line first (first frame, first and last, or
+  last frame only, timed to the clip's length), then `integrated_multimodal_description`
+  written as the path from one frame to the other in a single shot,
+  `overall_soundscape` and `non_diegetic_music`. See
+  [docs/MINIMAX-FLF-PROMPTING.md](docs/MINIMAX-FLF-PROMPTING.md).
+- **A switch between two step counts** (20 normally, 8 with a Lightning LoRA) gets a
+  **Steps** section with a box for each branch, instead of one Steps box that wrote
+  the same number over both. The Boolean driving the switch keeps its own checkbox.
+- **MiniMax H3 Image workflows** are recognized: MiniMax H3 Image Conditioning gives
+  the **Prompt** box and an optional **Reference Images** upload (up to 16, `<Picture 1>`,
+  `<Picture 2>`… in the prompt). Its prompt enhancer works like Qwen Image's: the
+  **Rewrite the prompt with the LLM** toggle and the collapsed LLM Settings (max
+  length, thinking, system prompt) for Generate Text V2, with the prompt followed
+  through Replace Text (into its `replace` text only, so the task template is kept) and
+  Extract Text from JSON. The rewritten prompt is saved to History as before.
+- **📋 Copy to clipboard** in the video editor's Frames row, beside Download and
+  Save as…: copies a picked frame as a PNG image, ready to paste. The clipboard holds
+  one image, so with several frames picked it copies the picked frame on screen.
+  Browsers allow this only on localhost or https pages; elsewhere the button stays
+  off and its tooltip says why.
 - **Seedream 5.5.** ByteDance's newest image model through kie.ai, as two Model
   picker entries: text-to-image and image-to-image (1–10 input images). A **Size**
   choice of 1K / 1.5K / 2K / 3K (about 8 MP) replaces Quality, plus PNG/JPEG and a
