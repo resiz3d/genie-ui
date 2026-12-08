@@ -3101,7 +3101,11 @@ function updateEstimate() {
   }
 
   const resolution = document.getElementById("resolution").value;
-  const duration = Number(document.getElementById("duration").value) || 0;
+  // A HappyWan edit comes out about as long as its reference video.
+  const duration =
+    happyWanTask() === "edit" ? refVideoSeconds() : (
+      Number(document.getElementById("duration").value) || 0
+    );
   const audioOn =
     isH3() || isKling() ? null : (
       document.getElementById("generate_audio").checked
@@ -3365,6 +3369,14 @@ const isKlingKey = () => modelSelect.value === "kling-4.0/keyframe-to-video";
 // Wan 3.0 (standard and the faster Prime) — one model id for every mode, Seedance-style
 // field names, and the same references-or-frames choice as Seedance 2.5.
 const isWan = () => modelSelect.value.startsWith("wan/3-0-video");
+// HappyWan (standard and Prime) — Wan 3.0's form with roomier limits (45s, 50 images),
+// a 21:9 ratio, mp4/mov output, and a "task" for its reference video: edit or extend it.
+const isHappyWan = () => modelSelect.value.startsWith("happywan/");
+const isWanFamily = () => isWan() || isHappyWan();
+const happyWanTaskSelect = document.getElementById("reference_task_type");
+// The task as it's sent: only reference mode has one ("auto" lets the model decide).
+const happyWanTask = () =>
+  isHappyWan() && !usesFrames() ? happyWanTaskSelect.value : "auto";
 // kie.ai Video Upscaler — the form shrinks to one video plus a resolution tier.
 const isUpscale = () => modelSelect.value === UPSCALE_MODEL;
 // Local ComfyUI workflows are selected as `comfy:<file.json>`.
@@ -3388,10 +3400,11 @@ function frameMode() {
 const usesFrames = () =>
   isH3I2V() ||
   isKlingKey() ||
-  ((isSeedanceVideo() || isWan()) && frameMode() === "frames");
+  ((isSeedanceVideo() || isWanFamily()) && frameMode() === "frames");
 // Models whose first/last-frame mode shuts out every reference (video and audio too)
-// and needs a first frame for any last frame.
-const framesExcludeAllRefs = () => is25() || isWan();
+// and (HappyWan aside, which takes a last frame alone) needs a first frame for any
+// last frame.
+const framesExcludeAllRefs = () => is25() || isWanFamily();
 // Which reference fields the active model+mode actually sends. Image models take
 // neither; H3 takes video/audio only in reference-to-video, and takes reference
 // images in that mode alone too.
@@ -3432,6 +3445,8 @@ const hasAdaptiveAspect = () => isSeedanceVideo() || isH3Ref();
 const KLING_ASPECTS = ["auto", "16:9", "9:16", "1:1", "21:9"];
 // Wan 3.0: adaptive (its default) plus five fixed ratios — no 21:9.
 const WAN_ASPECTS = ["adaptive", "16:9", "4:3", "1:1", "3:4", "9:16"];
+// HappyWan: the same, plus 21:9.
+const HAPPYWAN_ASPECTS = ["adaptive", "21:9", "16:9", "4:3", "1:1", "3:4", "9:16"];
 
 // Reference-media limits per model: how many of each kind, the total seconds of
 // reference video (and of audio), and the per-video size. Seedance 2.5 is far
@@ -3462,10 +3477,17 @@ const REF_LIMITS_WAN = {
   image: 10, video: 5, audio: 5, secs: 15, videoMB: 100, audioMB: 15,
   clipSecs: [1, 15], side: [240, 4096],
 };
+// HappyWan: 50 images, 10 videos (100MB each) and 10 audio clips, each 2–45s and each
+// kind ≤ 45s total; video sides 240–4096px.
+const REF_LIMITS_HAPPYWAN = {
+  image: 50, video: 10, audio: 10, secs: 45, videoMB: 100, audioMB: 15,
+  clipSecs: [2, 45], side: [240, 4096],
+};
 const refLimits = () =>
   is25() ? REF_LIMITS_25
   : isKlingRef() ? REF_LIMITS_KLING
   : isKlingKey() ? REF_LIMITS_KLING_KEY
+  : isHappyWan() ? REF_LIMITS_HAPPYWAN
   : isWan() ? REF_LIMITS_WAN
   : isH3Ref() ? REF_LIMITS_H3
   : REF_LIMITS;
@@ -3563,6 +3585,8 @@ const VIDEO_VARIANT_LABEL = {
   "kling-4.0/keyframe-to-video": "Kling 4 keyframes",
   "wan/3-0-video": "Wan 3",
   "wan/3-0-video-prime": "Wan 3 Prime",
+  "happywan/video": "HappyWan",
+  "happywan/video-prime": "HappyWan Prime",
   "magi-2/text-to-video": "Magi 2 t2v",
   "magi-2/image-to-video": "Magi 2 i2v",
   "magi-2/reference-to-video": "Magi 2 ref2v",
@@ -3580,6 +3604,8 @@ function videoModelLabel(model) {
   }
   if (model === "wan/3-0-video") return "Wan 3.0";
   if (model === "wan/3-0-video-prime") return "Wan 3.0 Prime";
+  if (model === "happywan/video") return "HappyWan";
+  if (model === "happywan/video-prime") return "HappyWan Prime";
   // Magi 2 was withdrawn from kie.ai; kept so past runs still show their model.
   if ((model || "").startsWith("magi-2/")) {
     return `Magi 2 (${model.slice("magi-2/".length)})`;
@@ -3698,6 +3724,7 @@ const KIE_FIELDS = [
 // and back — puts them back to the defaults. Kept on the server (/api/settings), so
 // the phone and every other browser open the form as it was left.
 const KIE_FORM_FIELDS = [
+  "reference_task_type",
   "resolution",
   "aspect_ratio",
   "quality",
@@ -3830,7 +3857,8 @@ function applyModelUI() {
   const frames = is25();
   const h3 = isH3();
   const kling = isKling();
-  const wan = isWan();
+  const wan = isWanFamily();
+  const happy = isHappyWan();
   // Reference video/audio belong to Seedance and to H3's reference-to-video only.
   for (const id of ["videoField", "audioField"]) {
     document.getElementById(id).classList.toggle("hidden", !usesRefMedia());
@@ -3915,12 +3943,17 @@ function applyModelUI() {
   document
     .getElementById("backgroundField")
     .classList.toggle("hidden", !isSeedream55());
-  // Output format applies to Seedream Pro / 5.5 (png/jpeg) and Seedance 2.5 (mp4/mov).
-  const showFormat = hasImageFormat() || frames;
+  // Output format applies to Seedream Pro / 5.5 (png/jpeg) and to Seedance 2.5 and
+  // HappyWan (mp4/mov).
+  const showFormat = hasImageFormat() || frames || happy;
   document
     .getElementById("formatField")
     .classList.toggle("hidden", !showFormat);
-  if (frames) setFormatOptions(VIDEO_FORMATS, "mp4");
+  // HappyWan's task belongs to its reference mode (frames have none).
+  document
+    .getElementById("happyWanTaskField")
+    .classList.toggle("hidden", !happy || framesMode);
+  if (frames || happy) setFormatOptions(VIDEO_FORMATS, "mp4");
   else if (hasImageFormat()) setFormatOptions(IMAGE_FORMATS, "png");
   if (seedream) setQualityLabels();
   const s55i2i = isSeedream55() && isI2I();
@@ -3928,6 +3961,7 @@ function applyModelUI() {
     s55i2i ? ["auto", ...IMAGE_ASPECTS]
     : seedream ? IMAGE_ASPECTS
     : kling ? KLING_ASPECTS
+    : happy ? HAPPYWAN_ASPECTS
     : wan ? WAN_ASPECTS
     : hasAdaptiveAspect() ? VIDEO_ASPECTS_ADAPTIVE
     : VIDEO_ASPECTS,
@@ -3962,15 +3996,35 @@ function applyModelUI() {
   // Seedance 2.5, Kling 4.0 and Wan 3.0 allow up to 30s (Kling from 3s, Wan from
   // 2s); the other video models cap at 15s.
   const durInput = document.getElementById("duration");
+  // HappyWan goes to 45s.
   durInput.min = wan ? 2 : kling ? 3 : 4;
-  durInput.max = frames || kling || wan ? 30 : 15;
+  durInput.max = happy ? 45 : frames || kling || wan ? 30 : 15;
   if (Number(durInput.value) > Number(durInput.max))
     durInput.value = durInput.max;
+  syncHappyWanTask();
   updatePromptCount(); // the cap depends on the selected model
   updateEstimate();
   updateModelChrome();
   syncPromptTabs(); // saved-prompts panel → the kie.ai prompt
 }
+
+// HappyWan's edit and extend keep the source video's shape (aspect_ratio must be
+// adaptive), and an edit keeps its length too (duration is sent as -1): show both as
+// fixed while such a task is picked.
+function syncHappyWanTask() {
+  const task = happyWanTask();
+  const fixedShape = task === "edit" || task === "extend";
+  if (fixedShape) aspectSelect.value = "adaptive";
+  aspectSelect.disabled = fixedShape;
+  aspectSelect.title = fixedShape ? "Edit and extend follow the reference video's aspect ratio" : "";
+  const durInput = document.getElementById("duration");
+  durInput.disabled = task === "edit";
+  durInput.title = task === "edit" ? "An edit comes out about as long as the reference video" : "";
+}
+happyWanTaskSelect.addEventListener("change", () => {
+  syncHappyWanTask();
+  updateEstimate();
+});
 
 // Retitle the page and the Generate button for the selected model.
 function updateModelChrome() {
@@ -12831,7 +12885,7 @@ function collectInput(resolved, prompt = promptEl.value) {
   // Wan 3.0: Seedance's reference/frame fields, but `audio` for the soundtrack switch
   // and no web_search. `resolved` is already mode-gated, so frames and references
   // never travel together.
-  if (isWan()) {
+  if (isWanFamily()) {
     const input = {
       model: modelSelect.value,
       prompt,
@@ -12846,6 +12900,16 @@ function collectInput(resolved, prompt = promptEl.value) {
     };
     if (resolved.firstFrame?.[0]) input.first_frame_url = resolved.firstFrame[0];
     if (resolved.lastFrame?.[0]) input.last_frame_url = resolved.lastFrame[0];
+    // HappyWan adds the output container and, in reference mode, what to do with the
+    // references. An edit takes its length from the source video (duration -1), and
+    // edit and extend its shape.
+    if (isHappyWan()) {
+      input.output_format = document.getElementById("output_format").value;
+      const task = happyWanTask();
+      if (!usesFrames()) input.reference_task_type = task;
+      if (task === "edit") input.duration = -1;
+      if (task === "edit" || task === "extend") input.aspect_ratio = "adaptive";
+    }
     return input;
   }
   const input = {
@@ -12997,6 +13061,7 @@ async function submitKieRuns(fromSaved, plan) {
   }
   if (
     framesExcludeAllRefs() &&
+    !isHappyWan() && // takes a last frame on its own
     usesFrames() &&
     ready("lastFrame") &&
     !ready("firstFrame")
@@ -13012,8 +13077,24 @@ async function submitKieRuns(fromSaved, plan) {
         `Wan 3.0 caps reference video + output at 30s — ${Math.round(refVideoSeconds())}s of video leaves at most ${Math.max(0, Math.floor(30 - refVideoSeconds()))}s of output.`,
       );
   }
+  if (isHappyWan() && usesRefMedia()) {
+    const task = happyWanTask();
+    const videos = lists.video.items.filter((i) => i.status === "ready").length;
+    // Edit and extend work on one video.
+    if ((task === "edit" || task === "extend") && videos !== 1)
+      return fail(
+        `HappyWan's "${task}" works on exactly one reference video — ${videos ? `there are ${videos}` : "add one"}.`,
+      );
+    // Reference video + output is capped at 90s combined (an edit's output is about
+    // as long as its video).
+    const secs = task === "edit" ? refVideoSeconds() : Number(document.getElementById("duration").value) || 0;
+    if (refVideoSeconds() + secs > 90)
+      return fail(
+        `HappyWan caps reference video + output at 90s — ${Math.round(refVideoSeconds())}s of video leaves at most ${Math.max(0, Math.floor(90 - refVideoSeconds()))}s of output.`,
+      );
+  }
   // Too many references, or too much reference video, is rejected by the API.
-  if (isSeedanceVideo() || isH3Ref() || isKling() || isWan()) {
+  if (isSeedanceVideo() || isH3Ref() || isKling() || isWanFamily()) {
     const lim = refLimits();
     const count = (kind) =>
       lists[kind].items.filter((i) => i.status === "ready").length;
@@ -13949,6 +14030,8 @@ function creditCategory(model) {
   if (m.startsWith("kling-4.0/")) return "Kling 4.0";
   if (m === "wan/3-0-video") return "Wan 3.0";
   if (m === "wan/3-0-video-prime") return "Wan 3.0 Prime";
+  if (m === "happywan/video") return "HappyWan";
+  if (m === "happywan/video-prime") return "HappyWan Prime";
   if (m.startsWith("magi-2/")) return "Magi 2";
   if (m === "bytedance/seedance-2-5" || m === DRAFT_FINAL_MODEL)
     return "Seedance 2.5";
@@ -14053,6 +14136,9 @@ function buildHistDetails(entry, input, comfyEntry, isImg) {
   } else {
     push("Resolution", input.resolution);
     push("Aspect ratio", input.aspect_ratio);
+    if (input.reference_task_type && input.reference_task_type !== "auto")
+      push("References", input.reference_task_type);
+    push("Format", input.output_format);
     push(
       "Duration",
       input.duration === -1 ? "auto"
@@ -15266,6 +15352,10 @@ async function applyEntry(entry) {
   // applyModelUI already set the format options + default for this model; only
   // override when the saved entry recorded one.
   if (input.output_format) outputFormatSelect.value = input.output_format;
+  if (input.reference_task_type) {
+    happyWanTaskSelect.value = input.reference_task_type;
+    syncHappyWanTask();
+  }
   updatePromptCount();
   if (input.duration > 0)
     document.getElementById("duration").value = input.duration;

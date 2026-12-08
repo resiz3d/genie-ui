@@ -33,9 +33,22 @@ name.
 | `grok-…` | `/grok/v1/responses` | OpenAI Responses |
 | anything else (`kimi-k3`, `deepseek-v4-1-flash`) | `/openai/v1/responses` | OpenAI Responses |
 
-Only Claude's models are listed by kie.ai's API; the others are a built-in list in
-`llm.js` (`KIE_MODELS`). A model kie.ai adds later can be typed into the Model box.
-Every model on the list reads images; all were tested with one (2026-10).
+The list is read from kie.ai each time you click **Test & list models**, so it follows
+what kie.ai adds and withdraws: Claude from `GET /anthropic/v1/models`, GPT from
+`GET /codex/v1/models`, and the rest from the "Chat" entries of kie.ai's catalogue
+(`GET /api/v1/models`). If one of those lists can't be fetched, a built-in list in
+`llm.js` (`KIE_MODELS`) stands in for that family. An id that isn't listed can still be
+typed into the Model box.
+
+Models marked 👁 are known to read images (kie.ai says so, or GENie tested them with
+one in 2026-10). The catalogue doesn't say for the others, so they show "vision:
+unknown" until tried. When a job's model has been withdrawn, the job stops with
+"kie.ai no longer offers …" instead of retrying.
+
+Prices come from the same catalogue: the dropdown shows each model's credits per 1M
+tokens in and out, and the line under it kie.ai's own sentence (cached-input rates,
+discounts). It's kie.ai's description, not a bill, and it can lag a price change; a
+model the catalogue doesn't have, or describes without a price, shows none.
 
 It's a cloud server, so its jobs run in their own lane, like a CPU-only one. They never
 wait for ComfyUI, a generation never pauses them, and the VRAM options don't apply.

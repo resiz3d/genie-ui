@@ -59,8 +59,10 @@ const KIE_URL = "https://api.kie.ai";
 // kie.ai now and then answers "Internal error, please try again later" (or a 5xx
 // code) to a request that goes through on the next try.
 const KIE_TRIES = 4;
-// kie.ai lists only its Claude models over the API; these are the rest, from
-// docs.kie.ai (2026-10). An id that isn't here can still be typed in.
+// kie.ai's chat models are read from kie.ai itself (see kieModels), so the list
+// follows what it adds and withdraws. This one, from docs.kie.ai (2026-10), is only
+// what's shown for a family whose live list can't be fetched — and every model on it
+// was tested with an image, which is how a listed model is known to read them.
 const KIE_MODELS = [
   ["gpt-6-1-sol", "GPT-6.1 Sol"],
   ["gpt-6-sol", "GPT-6 Sol"],
@@ -76,6 +78,28 @@ const KIE_MODELS = [
   ["kimi-k3", "Kimi K3"],
   ["deepseek-v4-1-flash", "DeepSeek V4.1 Flash"],
 ];
+// A chat model's price from the sentence kie.ai's catalogue gives for it ("Input 120
+// credits / 1M tokens (≈ $0.60), … Output 600 credits / 1M tokens (≈ $3.00) — …"):
+// { in, out, text } — credits per 1M tokens where the sentence can be read (null where
+// it can't), and its first paragraph as written. null when it names no price.
+function kiePrice(desc) {
+  const text = String(desc || "").split("\n")[0].trim().slice(0, 400);
+  if (!text) return null;
+  const num = (...patterns) => {
+    for (const re of patterns) {
+      const n = Number(text.match(re)?.[1]?.replace(/,/g, ""));
+      if (Number.isFinite(n) && n > 0) return n;
+    }
+    return null;
+  };
+  const price = {
+    in: num(/(?<!cached\s)\binput\s+([\d,.]+)\s*credits/i, /([\d,.]+)\s*credits\s*(?:\([^)]*\)\s*)?per\s+1?M\s+input/i),
+    out: num(/\boutput\s+([\d,.]+)\s*credits/i, /([\d,.]+)\s*credits\s*(?:\([^)]*\)\s*)?per\s+1?M\s+output/i),
+    text,
+  };
+  return price.in == null && price.out == null ? null : price; // a sentence with no price in it
+}
+
 // Where a kie.ai model is and how it's spoken to: Claude in Anthropic's Messages
 // format; Gemini in OpenAI's chat format, at an address named after the model (no
 // model in the body); the rest in OpenAI's Responses format, at one address per family.
@@ -1080,22 +1104,83 @@ export function createLlm(deps) {
         };
       });
     }
-    if (src.kind === "kieai") {
-      // Claude's list comes from kie.ai (and checks the key); the rest are built in.
-      const d = await call(src, "GET", "/anthropic/v1/models");
-      return [
-        ...(d.data || []).map((m) => [m.id, m.display_name || m.id]),
-        ...KIE_MODELS,
-      ].map(([id, name]) => ({
-        id,
-        name,
-        vision: true, // every one of them reads images
+    if (src.kind === "kieai") return (await kieModels(src)).models;
+    return openAiModels(src);
+  }
+
+  // kie.ai's chat models, from three lists of its own:
+  //   GET /anthropic/v1/models — Claude (this one also checks the key, so its failure
+  //                              is the listing's failure)
+  //   GET /codex/v1/models     — GPT, with the ids /codex/v1/responses takes
+  //   GET /api/v1/models       — the whole catalogue; its "Chat" entries give the rest
+  //                              (Gemini, Grok, Kimi, DeepSeek and whatever comes next)
+  // A list that can't be fetched falls back to the built-in one for that family, and
+  // `live` is then false: the result can't prove a model is gone.
+  async function kieModels(src) {
+    const tested = new Set(KIE_MODELS.map(([id]) => id));
+    const builtIn = (re, want) => KIE_MODELS.filter(([id]) => re.test(id) === want).map(([id, name]) => ({ id, name, vision: true }));
+    const [claude, codex, catalogue] = await Promise.all([
+      call(src, "GET", "/anthropic/v1/models"),
+      call(src, "GET", "/codex/v1/models").catch(() => null),
+      call(src, "GET", "/api/v1/models", undefined, { timeoutMs: 30000 }).catch(() => null),
+    ]);
+    const chat = (catalogue?.data?.models || []).filter(
+      (m) => m && typeof m.model === "string" && (m.taskType || []).includes("Chat"),
+    );
+    const title = new Map(chat.map((m) => [m.model, String(m.title || "").replace(/^gpt\b/i, "GPT").trim()]));
+
+    const out = (claude.data || []).map((m) => ({ id: m.id, name: m.display_name || m.id, vision: true }));
+
+    const gptIds = (codex?.data || []).map((m) => m.id).filter((id) => typeof id === "string");
+    if (gptIds.length) {
+      const detail = new Map((codex.models || []).map((m) => [m.slug, m]));
+      for (const id of gptIds) {
+        const d = detail.get(id);
+        const named = d?.display_name && d.display_name !== id ? d.display_name : "";
+        out.push({
+          id,
+          name: named || title.get(id) || id,
+          vision: Array.isArray(d?.input_modalities) ? d.input_modalities.includes("image") : tested.has(id) || null,
+        });
+      }
+    } else out.push(...builtIn(/^gpt/i, true));
+
+    // The catalogue has each newer Gemini twice: "x" (Google's own format) and
+    // "x-openai" (chat completions, the one kieRoute speaks). Keep the second.
+    const ids = new Set(chat.map((m) => m.model));
+    const rest = chat.filter(
+      (m) => !/^(claude|gpt)/i.test(m.model) && !(/^gemini/i.test(m.model) && ids.has(`${m.model}-openai`)),
+    );
+    if (rest.length) {
+      for (const m of rest.reverse()) // the catalogue is oldest first
+        out.push({
+          id: m.model,
+          name: (title.get(m.model) || m.model).replace(/\s+OpenAI$/i, ""),
+          vision: tested.has(m.model) || null, // the catalogue doesn't say
+        });
+    } else out.push(...builtIn(/^gpt/i, false));
+
+    return {
+      live: gptIds.length > 0 && rest.length > 0,
+      // The catalogue's prices, for the models it has (it lags the other two lists).
+      models: out.map((m) => ({
+        ...m,
+        price: kiePrice(chat.find((c) => c.model === m.id)?.pricingDesc),
         sizeBytes: null,
         loaded: null,
         instances: [],
-      }));
+      })),
+    };
+  }
+
+  // Has kie.ai withdrawn this model? True only when its own lists say so.
+  async function kieWithdrawn(src, model) {
+    try {
+      const { live, models } = await kieModels(src);
+      return live && !models.some((m) => m.id === model);
+    } catch {
+      return false;
     }
-    return openAiModels(src);
   }
 
   async function openAiModels(src) {
@@ -2960,7 +3045,18 @@ export function createLlm(deps) {
       try {
         return await completeOnce(job, src, messages, temperature, hasImages, signal, onProgress);
       } catch (err) {
-        if (!err.retry || signal.aborted) throw err;
+        if (signal.aborted) throw err;
+        // A model kie.ai has withdrawn fails in whatever way its old address does:
+        // name the real cause instead of trying again.
+        if (i === 1 && (await kieWithdrawn(src, job.model))) {
+          const e = new Error(
+            `kie.ai no longer offers ${job.model}. Pick another in ⚙ LLM settings — ` +
+              "Test & list models shows what it has now.",
+          );
+          e.final = true;
+          throw e;
+        }
+        if (!err.retry) throw err;
         if (i >= KIE_TRIES) {
           // kie.ai is turning this model away (it does for minutes at a time): say so,
           // and don't let the job start the whole round of tries over again.
@@ -2978,7 +3074,45 @@ export function createLlm(deps) {
     }
   }
 
-  async function completeOnce(job, src, messages, temperature, hasImages, signal, onProgress) {
+  // The token counts a server reports for one request, whichever API's names it uses
+  // (Anthropic: input_tokens + the two cache counts; OpenAI: prompt_/completion_ or
+  // input_/output_tokens). null for a field it doesn't give.
+  function readUsage(u) {
+    if (!u || typeof u !== "object") return null;
+    const n = (v) => (Number.isFinite(v) && v >= 0 ? v : null);
+    const base = n(u.input_tokens ?? u.prompt_tokens);
+    const cacheRead = n(u.cache_read_input_tokens);
+    const cacheNew = n(u.cache_creation_input_tokens);
+    const inDetails = u.input_tokens_details || u.prompt_tokens_details || {};
+    const outDetails = u.output_tokens_details || u.completion_tokens_details || {};
+    return {
+      input: base == null && cacheRead == null && cacheNew == null ? null : (base || 0) + (cacheRead || 0) + (cacheNew || 0),
+      output: n(u.output_tokens ?? u.completion_tokens),
+      reasoning: n(outDetails.reasoning_tokens),
+      cached: cacheRead ?? n(inDetails.cached_tokens),
+      imageInput: n(inDetails.image_tokens), // rarely reported
+    };
+  }
+  // Add one request's usage to its job: `job.usage` is the sum over the job's requests,
+  // with what was sent (characters of text, number of images) beside it — no server
+  // here says how the input tokens divide between the two.
+  function addUsage(job, usage, messages) {
+    if (!usage || (usage.input == null && usage.output == null)) return;
+    const t = (job.usage ||= { requests: 0, input: 0, output: 0, textChars: 0, images: 0 });
+    t.requests++;
+    for (const k of ["input", "output", "reasoning", "cached", "imageInput"])
+      if (usage[k] != null) t[k] = (t[k] || 0) + usage[k];
+    for (const m of messages) {
+      if (typeof m.content === "string") t.textChars += m.content.length;
+      else
+        for (const p of m.content || []) {
+          if (p.type === "image_url") t.images++;
+          else t.textChars += (p.text || "").length;
+        }
+    }
+  }
+
+  async function completeOnce(job, src, messages, temperature, hasImages, signal, onProgress, plain = false) {
     const opts = readSettings().options;
     const kie = src.kind === "kieai";
     if (kie && !job.model) throw new Error(`${src.name}: no model chosen — pick one in ⚙ LLM settings.`);
@@ -2997,7 +3131,17 @@ export function createLlm(deps) {
         stream: true,
       };
       if (job.model) body.model = job.model;
+      // Ask for the token counts, which a stream leaves out unless asked. (kie.ai's
+      // send them anyway.) `plain`: this server refused the option — see below.
+      if (!plain) body.stream_options = { include_usage: true };
     }
+    let usage = null; // what the server says this request used
+    const sawUsage = (u) => {
+      const next = readUsage(u);
+      if (!next) return;
+      usage ||= {};
+      for (const [k, v] of Object.entries(next)) if (v != null) usage[k] = v;
+    };
     const url = kie ? rootUrl(src) + kieRoute(job.model).path : `${rootUrl(src)}/v1/chat/completions`;
     // A failure worth another try (kie.ai): a server error before any text came back.
     const failed = (msg, status) => {
@@ -3032,6 +3176,11 @@ export function createLlm(deps) {
       });
       if (!r.ok) {
         const t = await r.text().catch(() => "");
+        // A server that won't take stream_options: ask again without it.
+        if (body.stream_options && (r.status === 400 || r.status === 422) && /stream_options|include_usage|extra|unknown|unexpected|unrecognized/i.test(t)) {
+          clearTimeout(idleTimer);
+          return completeOnce(job, src, messages, temperature, hasImages, signal, onProgress, true);
+        }
         let msg = t.slice(0, 400);
         try {
           const j = JSON.parse(t);
@@ -3049,6 +3198,7 @@ export function createLlm(deps) {
         const j = await r.json();
         const e = kieError(j);
         if (e) throw e;
+        sawUsage(j.usage);
         text =
           anthropic ? (j.content || []).filter((c) => c.type === "text").map((c) => c.text).join("")
           : responses ?
@@ -3078,6 +3228,9 @@ export function createLlm(deps) {
               const j = JSON.parse(data);
               const e = kie ? kieError(j) : j.error && new Error(j.error.message || String(j.error));
               if (e) throw e;
+              // Anthropic: message_start (input) and message_delta (output); Responses:
+              // response.completed; chat completions: a chunk with `usage`.
+              sawUsage(j.usage || j.message?.usage || j.response?.usage);
               const piece =
                 anthropic ? j.type === "content_block_delta" && j.delta?.type === "text_delta" && j.delta.text
                 : responses ? j.type === "response.output_text.delta" && j.delta
@@ -3101,6 +3254,7 @@ export function createLlm(deps) {
     } finally {
       clearTimeout(idleTimer);
     }
+    addUsage(job, usage, messages);
     return text;
   }
 

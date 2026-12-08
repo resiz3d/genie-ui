@@ -139,7 +139,7 @@ Model picker; skip it and GENie is a pure ComfyUI front-end.
 
 - **Models** — **Seedance 2.5 / 2 / 2 Fast / 2 Mini**, **Kling 4.0** (reference-to-video
   and keyframe-to-video), **MiniMax H3 / Hailuo 03** (text-, image- and
-  reference-to-video), **Wan 3.0 / 3.0 Prime**, and **Seedream 5.0 / 5.5**
+  reference-to-video), **Wan 3.0 / 3.0 Prime**, **HappyWan / HappyWan Prime**, and **Seedream 5.0 / 5.5**
   (image-to-image and text-to-image). The form adapts to each. Local copies of the model docs live in
   [`docs/kie-api/`](docs/kie-api/README.md).
 - **Reference hosting** — dropped files are saved locally and uploaded to kie.ai only at

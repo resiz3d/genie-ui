@@ -902,6 +902,8 @@ const ALLOWED_MODELS = new Set([
   "kling-4.0/keyframe-to-video",
   "wan/3-0-video",
   "wan/3-0-video-prime",
+  "happywan/video",
+  "happywan/video-prime",
   "video/upscale", // kie.ai Video Upscaler (History card "⇧ Upscale")
 ]);
 
@@ -4439,6 +4441,8 @@ function modelLabel(model) {
     return `Kling 4.0 (${m.slice("kling-4.0/".length)})`;
   if (m === "wan/3-0-video") return "Wan 3.0";
   if (m === "wan/3-0-video-prime") return "Wan 3.0 Prime";
+  if (m === "happywan/video") return "HappyWan";
+  if (m === "happywan/video-prime") return "HappyWan Prime";
   if (m.startsWith("magi-2/")) return `Magi 2 (${m.slice("magi-2/".length)})`;
   if (m === "video/upscale") return "Video Upscaler";
   const family =
@@ -4461,7 +4465,7 @@ function entryMetaRows(entry) {
       rows.push(["Background", input.background]);
   } else {
     if (input.resolution) rows.push(["Resolution", input.resolution]);
-    if (input.duration) rows.push(["Duration", `${input.duration}s`]);
+    if (input.duration) rows.push(["Duration", input.duration === -1 ? "auto" : `${input.duration}s`]);
   }
   if (input.aspect_ratio) rows.push(["Aspect ratio", input.aspect_ratio]);
   if (typeof entry.costCredits === "number")
@@ -6929,6 +6933,15 @@ app.put("/api/llm/revisions/:id", (req, res) => {
   if (REVISION_STATES.has(b.status)) entry.status = b.status;
   if (b.after !== undefined) entry.after = revText(b.after);
   if (b.error !== undefined) entry.error = String(b.error ?? "").slice(0, 500);
+  // The tokens the request used, as the LLM server counted them (llm.js addUsage).
+  if (b.usage && typeof b.usage === "object") {
+    const usage = {};
+    for (const k of ["requests", "input", "output", "reasoning", "cached", "imageInput", "textChars", "images"]) {
+      const n = Number(b.usage[k]);
+      if (b.usage[k] != null && Number.isFinite(n) && n >= 0) usage[k] = Math.round(n);
+    }
+    if (usage.input != null || usage.output != null) entry.usage = usage;
+  }
   entry.updatedAt = new Date().toISOString();
   writeRevisions(proj, list);
   res.json({ code: 200, msg: "updated", data: entry });

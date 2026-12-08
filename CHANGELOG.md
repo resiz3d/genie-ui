@@ -12,6 +12,31 @@ heading for that version with the date, commit, then tag the commit `vX.Y.Z`.
 
 ### Added
 
+- **HappyWan and HappyWan Prime (kie.ai)** — two new entries in the model dropdown
+  (`happywan/video`, `happywan/video-prime`; same parameters). The form is Wan 3.0's
+  with more room: up to 45 s, 50 reference images, 10 videos and 10 audio clips (45 s
+  of each), a 21:9 ratio and MP4 or MOV output. A **References** box says what to do
+  with them: *Auto*, *Use as references*, *Edit the video* or *Extend the video*. Edit
+  and extend take exactly one reference video and keep its aspect ratio; an edit keeps
+  its length too, so Duration is switched off. First / last frames work as on Wan,
+  and a last frame can be sent on its own. Reference video plus output is capped at
+  90 s. API notes in [docs/kie-api/happywan.md](docs/kie-api/happywan.md).
+- **kie.ai's chat models are listed from kie.ai.** ⚙ LLM settings → **Test & list
+  models** now reads the list live (Claude, GPT, and the catalogue's other chat
+  models) instead of a list built into GENie, so new models show up and withdrawn
+  ones drop out without an update. A job whose model has been withdrawn stops with
+  "kie.ai no longer offers …" rather than retrying. Each model shows kie.ai's price
+  (credits per 1M tokens in and out) in the dropdown, and its full pricing note below. Models kie.ai doesn't describe
+  show "vision: unknown" until tried. If a list can't be fetched, the built-in one
+  stands in. See [docs/LLM.md](docs/LLM.md#kieai).
+- **Token counts in the 🕘 Revision history.** Each ✨ Revise records what the LLM
+  server says the request used — tokens in and out, plus thinking and cached tokens
+  where it reports them — and the history row shows them: "Tokens: 4,210 in (≈ 1,100
+  text + ≈ 3,110 for 3 images) · 380 out". No server GENie talks to says how the input
+  divides between text and images, so that split is an estimate (about 4 characters
+  per token for the text; the rest is the images), marked ≈. Local servers are asked
+  for the counts with `stream_options.include_usage`; one that refuses the option is
+  asked again without it and simply shows no counts.
 - **MiniMax H3 first/last-frame video workflows** are recognized: MiniMax H3 Image to
   Video gives the **Prompt** box and two single-picture uploads, **First Frame** and
   **Last Frame**. Both are optional — use either, both, or neither (text-to-video); a

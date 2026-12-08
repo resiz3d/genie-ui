@@ -1121,6 +1121,7 @@
     bits.push(m.vision === true ? "👁 vision" : m.vision === false ? "no vision — can't see images" : "vision: unknown");
     if (m.sizeBytes) bits.push(gb(m.sizeBytes));
     if (m.loaded) bits.push("● loaded now");
+    if (m.price?.text) bits.push(m.price.text); // kie.ai's own sentence
     s.modelInfo.textContent = bits.join(" · ");
   }
 
@@ -1187,10 +1188,16 @@
     if (!list.length) return;
     s.modelPick.appendChild(new Option(`— choose one of ${list.length} models —`, ""));
     for (const m of list) {
-      const extra = [m.vision === true ? "👁" : "", gb(m.sizeBytes), m.loaded ? "● loaded" : ""].filter(Boolean);
+      const extra = [m.vision === true ? "👁" : "", gb(m.sizeBytes), m.loaded ? "● loaded" : "", priceLabel(m)].filter(Boolean);
       s.modelPick.appendChild(new Option(extra.length ? `${m.name} (${extra.join(" · ")})` : m.name, m.id));
     }
     syncModelPick();
+  }
+  // A cloud model's price in a few words: credits per 1M tokens, in and out.
+  function priceLabel(m) {
+    const p = m.price;
+    if (!p || p.in == null || p.out == null) return "";
+    return `${p.in.toLocaleString()} in / ${p.out.toLocaleString()} out credits/1M`;
   }
   function syncModelPick() {
     const v = s.model.value.trim();
@@ -1860,6 +1867,27 @@
       /* the revision itself still works; its history line just isn't updated */
     }
   }
+  // "Tokens: 4,210 in (≈ 1,100 text + ≈ 3,110 for 3 images) · 380 out (40 thinking)".
+  // In and out are the server's counts. The text / image split is its own where it
+  // gives one (few do); otherwise an estimate from the text's length, marked ≈.
+  function usageText(u) {
+    if (!u || (u.input == null && u.output == null)) return "";
+    const n = (v) => Math.round(v).toLocaleString();
+    const parts = [];
+    if (u.input != null) {
+      let s = `${n(u.input)} in`;
+      if (u.images > 0) {
+        const exact = u.imageInput != null;
+        const img = exact ? u.imageInput : Math.max(0, u.input - Math.min(u.input, (u.textChars || 0) / 4));
+        const mark = exact ? "" : "≈ ";
+        s += ` (${mark}${n(u.input - img)} text + ${mark}${n(img)} for ${u.images} image${u.images === 1 ? "" : "s"})`;
+      }
+      if (u.cached) s += `, ${n(u.cached)} of them cached`;
+      parts.push(s);
+    }
+    if (u.output != null) parts.push(`${n(u.output)} out${u.reasoning ? ` (${n(u.reasoning)} thinking)` : ""}`);
+    return `Tokens: ${parts.join(" · ")}${u.requests > 1 ? ` · over ${u.requests} requests` : ""}`;
+  }
   // A text from the history goes into the prompt box, with ↶ Undo as for Apply.
   function useQText(text) {
     if (!qta) return;
@@ -1895,6 +1923,13 @@
         if (r.model) bits.push(`Model: ${r.model}`);
         if (r.error) bits.push(`⚠ ${r.error}`);
         if (bits.length) body.appendChild(el("p", "muted llm-qhist-meta", bits.join(" · ")));
+        const tokens = usageText(r.usage);
+        if (tokens) {
+          const p = el("p", "muted llm-qhist-meta", tokens);
+          p.title =
+            "Input and output are the LLM server's own counts. It doesn't say how the input divides between text and images, so that part is an estimate (about 4 characters of text per token; the rest is the images).";
+          body.appendChild(p);
+        }
         if (r.instruction) {
           body.appendChild(el("div", "pe-refs-head", "What you asked"));
           body.appendChild(el("div", "llm-qhist-text", r.instruction));
@@ -2108,10 +2143,11 @@
     const job = st.job || {};
     if (ACTIVE.includes(job.status)) return;
     st.settled = true;
+    const usage = job.usage || undefined; // the tokens it used, where the server says
     if (job.status === "done" && job.result)
-      noteQ(st, { status: "suggested", after: revisedText(job.result, false).text });
-    else if (job.status === "cancelled") noteQ(st, { status: "stopped" });
-    else noteQ(st, { status: "failed", error: job.error || job.message || "" });
+      noteQ(st, { status: "suggested", after: revisedText(job.result, false).text, usage });
+    else if (job.status === "cancelled") noteQ(st, { status: "stopped", usage });
+    else noteQ(st, { status: "failed", error: job.error || job.message || "", usage });
   }
 
   async function startQ() {
