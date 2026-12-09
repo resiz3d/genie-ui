@@ -47,6 +47,9 @@ export const SOURCE_KINDS = {
   lmstudio: { label: "LM Studio", port: 1234, managed: true },
   textgen: { label: "text-generation-webui", port: 5000, managed: true },
   ollama: { label: "Ollama", port: 11434, managed: true },
+  // Unsloth Studio's local API: OpenAI-style /v1, plus /v1/load and /v1/unload. It
+  // wants an API key (made in Unsloth) even from this PC.
+  unsloth: { label: "Unsloth Studio", port: 8888, managed: true },
   // No server of its own to connect to: GENie launches llama-server on `port`.
   llamacpp: { label: "llama.cpp server (GENie runs it)", port: 8090, managed: true, launched: true },
   openai: { label: "Other OpenAI-compatible", port: null, managed: false },
@@ -760,8 +763,9 @@ export function createLlm(deps) {
           `Check the server's console for its real API address (the port may have moved).`
         : null;
       const e = new Error(
-        wrongServer ?
-          `${src.name} ${p}: HTTP 404${wrongServer}`
+        wrongServer ? `${src.name} ${p}: HTTP 404${wrongServer}`
+        : src.kind === "unsloth" && r.status === 401 ?
+          `${src.name}: ${headers(src).Authorization ? "it didn't accept the API key" : "it needs an API key"} — create one in Unsloth's settings (API keys) and paste it under "API key" here.`
         : `${src.name} ${p}: HTTP ${r.status} — ${msg}`,
       );
       e.status = r.status;
@@ -1071,6 +1075,31 @@ export function createLlm(deps) {
       }
       return openAiModels(src);
     }
+    if (src.kind === "unsloth") {
+      // Every model it has, downloaded or loaded, each with a `loaded` flag. The list
+      // doesn't say which read images; /v1/status does, for the loaded one. (Its
+      // /api/models/check-vision answered "no" for a loaded vision GGUF, so it's not
+      // asked about the others: they stay unknown until loaded.)
+      const [d, st] = await Promise.all([
+        call(src, "GET", "/v1/models"),
+        call(src, "GET", "/v1/status").catch(() => null),
+      ]);
+      const list = (d.data || []).filter((m) => m && typeof m.id === "string");
+      const oneLoaded = list.filter((m) => m.loaded === true).length === 1;
+      return list
+        .map((m) => {
+          const vision = m.loaded === true && oneLoaded ? st?.is_vision : undefined;
+          return {
+            id: m.id,
+            name: m.display_name || m.name || m.id,
+            vision: typeof vision === "boolean" ? vision : null,
+            sizeBytes: Number(m.size_bytes ?? m.size) || null,
+            loaded: m.loaded === true,
+            contextLength: Number(m.context_length) || null, // of the loaded one
+            instances: m.loaded === true ? [m.id] : [],
+          };
+        });
+    }
     if (src.kind === "textgen") {
       const [list, info] = await Promise.all([
         call(src, "GET", "/v1/internal/model/list"),
@@ -1200,6 +1229,11 @@ export function createLlm(deps) {
     return list.find((m) => m.id === model) || null;
   }
 
+  // Loaded, but with a smaller context than this server's settings ask for (loaded by
+  // hand in Unsloth, or before the setting was raised): it has to be loaded again.
+  const ctxTooSmall = (src, info) =>
+    !!info?.loaded && src.contextLength > 0 && info.contextLength > 0 && info.contextLength < src.contextLength;
+
   async function loadModel(src, model, signal) {
     if (src.kind === "llamacpp") return startLlama(src, signal);
     const extra = parseLoadArgs(src);
@@ -1227,6 +1261,19 @@ export function createLlm(deps) {
         timeoutMs: 10 * 60 * 1000,
         signal,
       });
+    } else if (src.kind === "unsloth") {
+      // The model's own saved launch settings fill in whatever isn't set here.
+      const body = { model_path: model, use_saved_settings: true, ...extra };
+      if (src.contextLength > 0 && body.max_seq_length === undefined)
+        body.max_seq_length = src.contextLength;
+      const r = await call(src, "POST", "/v1/load", body, {
+        timeoutMs: 10 * 60 * 1000,
+        signal,
+      });
+      // A long load answers 200 before it's finished, so a failure can arrive in the body.
+      const bad = r.is_vision === undefined && (r.error?.message || r.error || r.detail);
+      if (bad)
+        throw new Error(`${src.name} couldn't load ${model}: ${typeof bad === "string" ? bad : JSON.stringify(bad)}`);
     } else if (src.kind === "ollama") {
       const body = { model, keep_alive: "60m" };
       const opts = { ...extra };
@@ -1277,6 +1324,15 @@ export function createLlm(deps) {
     }
     if (src.kind === "ollama") {
       await call(src, "POST", "/api/generate", { model, keep_alive: 0 }, { timeoutMs: 60000 });
+      return true;
+    }
+    if (src.kind === "unsloth") {
+      try {
+        // A big model's teardown takes minutes (Unsloth measured 160s for one).
+        await call(src, "POST", "/v1/unload", { model_path: model }, { timeoutMs: 5 * 60 * 1000 });
+      } catch (err) {
+        if (err.status !== 404) throw err; // 404: it isn't loaded any more
+      }
       return true;
     }
     return true;
@@ -2341,10 +2397,11 @@ export function createLlm(deps) {
       }
       if (!info)
         throw new Error(`${src.name} has no model "${job.model}". Pick another in ⚙ LLM settings.`);
-      if (info?.loaded) {
+      if (info?.loaded && !ctxTooSmall(src, info)) {
         state.inUse = { sourceId: src.id, model: job.model };
         return;
       }
+      if (info?.loaded) await unloadModel(src, job.model); // frees its VRAM for the count below
 
       // 3. Enough VRAM?
       const needGb =
@@ -2428,7 +2485,8 @@ export function createLlm(deps) {
     const info = await modelInfo(src, job.model);
     if (!info)
       throw new Error(`${src.name} has no model "${job.model}". Pick another in ⚙ LLM settings.`);
-    if (info.loaded) return;
+    if (info.loaded && !ctxTooSmall(src, info)) return;
+    if (info.loaded) await unloadModel(src, job.model);
     // Loading here replaces whatever a build left loaded in the same server.
     if (state.inUse && sharesOneModel(src, getSource(state.inUse.sourceId))) state.inUse = null;
     const controller = new AbortController();

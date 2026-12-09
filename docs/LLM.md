@@ -12,9 +12,21 @@ It talks to any **OpenAI-compatible** server, so one setup covers:
 | LM Studio (0.4+) | `http://127.0.0.1:1234` | yes — `/api/v1/models/load` and `/unload` |
 | text-generation-webui (started with `--api`) | `http://127.0.0.1:5000` | yes — `/v1/internal/model/load` and `/unload` |
 | Ollama | `http://127.0.0.1:11434` | yes — `keep_alive` |
+| Unsloth Studio | `http://127.0.0.1:8888` | yes — `/v1/load` and `/v1/unload` |
 | llama.cpp server (GENie runs it) | `http://127.0.0.1:8090` — the port you set | yes — GENie starts and stops `llama-server` itself |
 | Other OpenAI-compatible (cloud, a llama.cpp server you start, vLLM…) | your URL | no — used as-is |
 | kie.ai (cloud: Claude, GPT, Gemini…) | `https://api.kie.ai` | no — a cloud server |
+
+### Unsloth Studio
+
+Unsloth Studio (the desktop app, or `unsloth studio --api-only`) serves an
+OpenAI-style API on port 8888. It asks for an API key even from the same PC: create
+one in Unsloth's settings (API keys) and paste it into the server's **API key** box in
+GENie. **Test & list models** then shows every model Unsloth has, downloaded or
+loaded. GENie loads the chosen model with Unsloth's saved settings for it (plus
+anything in **Load options**, e.g. `{"gguf_variant": "Q4_K_M"}`) and unloads it like
+on the other servers. Unsloth's "Browser access (CORS)" setting isn't needed: GENie's
+server makes the calls, not the web page.
 
 ### kie.ai
 

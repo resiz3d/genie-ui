@@ -29,6 +29,10 @@ heading for that version with the date, commit, then tag the commit `vX.Y.Z`.
   (credits per 1M tokens in and out) in the dropdown, and its full pricing note below. Models kie.ai doesn't describe
   show "vision: unknown" until tried. If a list can't be fetched, the built-in one
   stands in. See [docs/LLM.md](docs/LLM.md#kieai).
+- **Unsloth Studio as an LLM server.** ⚙ LLM settings → ＋ Add… → **Unsloth Studio**
+  (port 8888). GENie lists its models, loads the chosen one with the settings saved for
+  it in Unsloth, and unloads it to hand the GPU back, as with LM Studio. Unsloth needs
+  an API key, created in its settings. See [docs/LLM.md](docs/LLM.md#unsloth-studio).
 - **Token counts in the 🕘 Revision history.** Each ✨ Revise records what the LLM
   server says the request used — tokens in and out, plus thinking and cached tokens
   where it reports them — and the history row shows them: "Tokens: 4,210 in (≈ 1,100

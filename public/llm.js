@@ -998,6 +998,7 @@
     lmstudio: 'JSON merged into LM Studio\'s load request, e.g. {"flash_attention": true, "offload_kv_cache_to_gpu": true}',
     textgen: 'JSON sent as the load "args", e.g. {"ctx_size": 16384, "mmproj": "mmproj-F16.gguf"} — replaces the context length above',
     ollama: 'JSON sent as Ollama "options", e.g. {"num_gpu": 99}',
+    unsloth: 'JSON merged into Unsloth\'s load request, e.g. {"gguf_variant": "Q4_K_M", "n_parallel": 1}. The model\'s saved settings in Unsloth fill in the rest.',
     openai: "Not used — GENie doesn't load or unload models on this kind of server.",
   };
   // With "CPU only" ticked: GENie adds the no-GPU-layers option itself.
@@ -1036,6 +1037,7 @@
     s.keyhint.textContent =
       kie ? "— this server's own key; remove it to use the one in ☁ Online providers"
       : src?.hasApiKey ? "— a key is saved; leave blank to keep it"
+      : s.kind.value === "unsloth" ? "— needed: create one in Unsloth's settings (API keys)"
       : "— only if the server requires one";
     s.clearWrap.classList.toggle("hidden", on || !src?.hasApiKey);
     s.test.textContent = on ? "🔌 Check the files" : "🔌 Test & list models";
