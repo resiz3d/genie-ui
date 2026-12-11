@@ -21,6 +21,27 @@ heading for that version with the date, commit, then tag the commit `vX.Y.Z`.
   its length too, so Duration is switched off. First / last frames work as on Wan,
   and a last frame can be sent on its own. Reference video plus output is capped at
   90 s. API notes in [docs/kie-api/happywan.md](docs/kie-api/happywan.md).
+- **More detail while the LLM works.** The status line of a Revise, a build, an
+  image analysis or a job in the list says which stage it is at and for how long:
+  *reading the request* (with a % on llama.cpp, which reports it), *thinking (2,310
+  characters)* — counted whether the model thinks inline or in a separate field — and
+  *writing 1,204 characters, ~45%, ≈ 21 tokens/s*, then "· 0:42" for the time at that
+  stage. A Revise's % is estimated from the length of the prompt it revises; once the
+  reply passes that, it says *longer than the original* instead. The server log gets
+  a line per request: what was sent, each change of stage, and a summary with the
+  time read, thought and written, tokens per second and the server's token counts.
+- **A warning when Unsloth Studio puts work on the CPU.** Unsloth checks VRAM when it
+  loads a model and may quietly run the image encoder on the CPU — a Revise with
+  images then takes many minutes instead of seconds. GENie reads Unsloth's status
+  before each request and says so on the status line and in the log, with the fix
+  (`--mmproj-offload` in Unsloth's advanced arguments, or a lower Context length).
+  The same goes for part of the model itself landing on the CPU.
+- **HappyWan guide** for ✨ Revise with AI, from Pika's HappyWan prompt guide (with
+  Higgsfield's for what Pika leaves out): references named Image1 / Video1 / Audio1,
+  each with one job; the prompt laid out as Story, timed Beats (one action and one
+  camera move each), Look, Sound and Rules, or a GOAL / TIMELINE brief for multi-shot
+  films; dialogue with speaker, language and delivery. See
+  [docs/HAPPYWAN-PROMPTING.md](docs/HAPPYWAN-PROMPTING.md).
 - **kie.ai's chat models are listed from kie.ai.** ⚙ LLM settings → **Test & list
   models** now reads the list live (Claude, GPT, and the catalogue's other chat
   models) instead of a list built into GENie, so new models show up and withdrawn
@@ -32,7 +53,9 @@ heading for that version with the date, commit, then tag the commit `vX.Y.Z`.
 - **Unsloth Studio as an LLM server.** ⚙ LLM settings → ＋ Add… → **Unsloth Studio**
   (port 8888). GENie lists its models, loads the chosen one with the settings saved for
   it in Unsloth, and unloads it to hand the GPU back, as with LM Studio. Unsloth needs
-  an API key, created in its settings. See [docs/LLM.md](docs/LLM.md#unsloth-studio).
+  an API key, created in its settings. The model list shows each
+  entry's quant (Q4_K_M, Q4_K_S …), so a repo downloaded in several quants no longer
+  looks like the same model listed three times. See [docs/LLM.md](docs/LLM.md#unsloth-studio).
 - **Token counts in the 🕘 Revision history.** Each ✨ Revise records what the LLM
   server says the request used — tokens in and out, plus thinking and cached tokens
   where it reports them — and the history row shows them: "Tokens: 4,210 in (≈ 1,100

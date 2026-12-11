@@ -160,6 +160,9 @@ let histTagFilter = (() => {
     return {};
   }
 })();
+// History's minimum-megapixels filter: cards below it are hidden (0 = off).
+const HIST_MIN_MP_KEY = "genie_hist_min_mp";
+let histMinMp = Math.max(0, Number(getPref(HIST_MIN_MP_KEY, "0")) || 0);
 
 // Live latent previews during a local ComfyUI run. "off" also skips opening the
 // preview stream entirely.
@@ -1552,6 +1555,15 @@ async function moveProject(id, folderId) {
 
 historyFilter.addEventListener("change", () => {
   historyPage = 1; // new filter → back to page 1
+  renderHistory(historyEntries);
+});
+
+const histMinMpEl = document.getElementById("histMinMp");
+histMinMpEl.value = histMinMp || "";
+histMinMpEl.addEventListener("input", () => {
+  histMinMp = Math.max(0, Number(histMinMpEl.value) || 0);
+  setPref(HIST_MIN_MP_KEY, String(histMinMp));
+  historyPage = 1;
   renderHistory(historyEntries);
 });
 
@@ -13910,10 +13922,33 @@ const inOtherProject = (e) => {
   const filter = historyFilter.value || "all";
   return filter !== "all" && (e.projectId || "default") !== filter;
 };
+// Output size in megapixels, best-effort from the inputs — mirrors server.js
+// entryMegapixels (width×height, else a megapixels value, else a kie.ai resolution
+// tier at its nominal 16:9 area). null when unknown.
+const KIE_RES_MP = {
+  "480p": 0.41, "720p": 0.92, "1080p": 2.07, "4k": 8.29,
+  "480P": 0.41, "720P": 0.92, "1080P": 2.07, "768P": 1.05, "2K": 3.69,
+};
+function entryMegapixels(input) {
+  const v = input?.values || {};
+  const w = Number(v.width);
+  const h = Number(v.height);
+  if (w > 0 && h > 0) return (w * h) / 1e6;
+  const mp = Number(v.megapixels);
+  if (mp > 0) return mp;
+  const r = input?.resolution;
+  return r && KIE_RES_MP[r] != null ? KIE_RES_MP[r] : null;
+}
 function filterHistory(entries) {
-  const byProject = entries.filter(
-    (e) => e.status === "pending" || !inOtherProject(e),
-  );
+  const byProject = entries.filter((e) => {
+    if (e.status === "pending") return true;
+    if (inOtherProject(e)) return false;
+    if (histMinMp > 0) {
+      const mp = entryMegapixels(e.input);
+      if (mp != null && mp < histMinMp) return false;
+    }
+    return true;
+  });
   const chips = Object.entries(histTagFilter).map(([t, s]) => [t.toLowerCase(), s]);
   if (!chips.length) return byProject;
   const kindsIn = chips.filter(([t, s]) => s === "in" && (t === "video" || t === "image"));

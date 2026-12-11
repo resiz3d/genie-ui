@@ -847,6 +847,15 @@
     cancelled: "✕",
   };
 
+  // A job's message, with how long it has been at this stage while it runs: "· 1:05".
+  // Timed on the server's clock (stageAt and now), as of the last poll.
+  function jobMessage(j) {
+    const msg = j.message || "";
+    if (!ACTIVE.includes(j.status) || !j.stageAt || !j.now) return msg;
+    const s = Math.max(0, Math.floor((j.now - j.stageAt) / 1000));
+    return `${msg} · ${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+  }
+
   function jobRow(j, compact = false) {
     const row = document.createElement("div");
     row.className = `llm-job ${j.status}`;
@@ -861,7 +870,7 @@
       `<div class="llm-job-head"><span>${STATUS_ICON[j.status] || ""} <b>${j.done}/${j.count}</b> ` +
       `<span class="llm-job-what">${h(what)}</span></span>` +
       (active ? `<button type="button" class="link-btn llm-cancel">Cancel</button>` : "") +
-      `</div><div class="muted llm-job-msg">${h(j.message || "")}</div>` +
+      `</div><div class="muted llm-job-msg">${h(jobMessage(j))}</div>` +
       (!compact && j.created.length ?
         `<div class="llm-job-made">${j.created
           .map((c) => `<button type="button" class="link-btn llm-made" data-id="${h(c.id)}">${h(c.title)}</button>`)
@@ -1189,8 +1198,12 @@
     s.modelPick.classList.toggle("hidden", !list.length);
     if (!list.length) return;
     s.modelPick.appendChild(new Option(`— choose one of ${list.length} models —`, ""));
+    // A repo listed bare as well as by quant ("repo" and "repo:Q4_K_S") is the
+    // server's default pick of that repo.
+    const quanted = new Set(list.map((m) => m.id.includes(":") && m.id.slice(0, m.id.lastIndexOf(":"))).filter(Boolean));
     for (const m of list) {
-      const extra = [m.vision === true ? "👁" : "", gb(m.sizeBytes), m.loaded ? "● loaded" : "", priceLabel(m)].filter(Boolean);
+      const quant = m.quant && (quanted.has(m.id) ? `${m.quant}, default` : m.quant);
+      const extra = [quant, m.vision === true ? "👁" : "", gb(m.sizeBytes), m.loaded ? "● loaded" : "", priceLabel(m)].filter(Boolean);
       s.modelPick.appendChild(new Option(extra.length ? `${m.name} (${extra.join(" · ")})` : m.name, m.id));
     }
     syncModelPick();
@@ -1608,7 +1621,7 @@
       : job.status === "done" ? ""
       : job.status === "failed" ? `⚠ ${job.error || job.message}`
       : job.status === "cancelled" ? "Stopped."
-      : `${STATUS_ICON[job.status] || ""} ${job.message}`;
+      : `${STATUS_ICON[job.status] || ""} ${jobMessage(job)}`;
     const res = job?.status === "done" && !st.appliedJob ? job.result : null;
     r.result.classList.toggle("hidden", !res);
     if (res) r.diff.innerHTML = diffHtml(st.before ?? editorText(), resultText(res));
@@ -1767,6 +1780,7 @@
               <option value="minimax_flf">MiniMax H3 First/Last Frame guide</option>
               <option value="kling">Kling 4.0 guide</option>
               <option value="seedance">Seedance 2.5 guide</option>
+              <option value="happywan">HappyWan guide</option>
               <option value="qwen_edit">Qwen Image 2.1 Edit guide</option>
             </select></label>
           <label class="inline" title="The clip's length, for the LLM to pace the action to. Blank: leave the pacing as it is.">Length
@@ -2109,7 +2123,7 @@
       !job || job.status === "done" ? ""
       : job.status === "failed" ? `⚠ ${job.error || job.message}`
       : job.status === "cancelled" ? "Stopped."
-      : `${STATUS_ICON[job.status] || ""} ${job.message}`;
+      : `${STATUS_ICON[job.status] || ""} ${jobMessage(job)}`;
     const res = job?.status === "done" && !qst.applied ? job.result : null;
     q.result.classList.toggle("hidden", !res);
     if (res) q.diff.innerHTML = diffHtml(qst.before, revisedText(res, false).text);
@@ -2396,7 +2410,7 @@
       : job.status === "done" ? `✓ Filled in ${filled || "nothing"} — check them, then Save changes.`
       : job.status === "failed" ? `⚠ ${job.error || job.message}`
       : job.status === "cancelled" ? (filled ? `Stopped after ${filled}.` : "Stopped.")
-      : `${STATUS_ICON[job.status] || ""} ${job.message}`;
+      : `${STATUS_ICON[job.status] || ""} ${jobMessage(job)}`;
   }
 
   async function pollAn() {
@@ -2540,7 +2554,7 @@
       : job.status === "done" ? "✓ Filled in — check it, then Save."
       : job.status === "failed" ? `⚠ ${job.error || job.message}`
       : job.status === "cancelled" ? "Stopped."
-      : `${STATUS_ICON[job.status] || ""} ${job.message}`;
+      : `${STATUS_ICON[job.status] || ""} ${jobMessage(job)}`;
   }
 
   function stopGal() {

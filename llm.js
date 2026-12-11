@@ -169,7 +169,7 @@ export const PLAIN_REVISE_INSTRUCTIONS =
 const PLAIN_REVISE_REPLY =
   "Reply with ONLY the complete revised text: no preamble, no explanation, no quotes, no code fences, no markers around it.";
 // The guides a quick revise can follow (see guideFor in createLlm).
-export const PLAIN_REVISE_GUIDES = new Set(["", "default", "minimax", "minimax_t2v", "minimax_flf", "kling", "seedance", "qwen_edit"]);
+export const PLAIN_REVISE_GUIDES = new Set(["", "default", "minimax", "minimax_t2v", "minimax_flf", "kling", "seedance", "happywan", "qwen_edit"]);
 
 export const BUILD_FORMATS = new Set(["default", "minimax", "minimax_t2v"]);
 
@@ -342,6 +342,31 @@ export const SEEDANCE_INSTRUCTIONS = [
   "Dialogue: plain labelled lines, e.g. Dialogue (Mara): \"…\" — and name the language when it isn't English or Chinese. Spell out the sound for each beat: effects, whether there is music, and how they sit together (effects under the voiceover).",
   "Describe what should be seen positively; broad negative exclusions cause mistakes. Use negatives only for subtitles and audio, e.g. \"No subtitles. No background music, environmental sounds only.\"",
   "Be concrete: say what makes a look (materials, light, colours, lens, film stock, depth of field) instead of words like cinematic or premium. Stay within 20,000 characters.",
+].join("\n\n");
+
+// HappyWan and HappyWan Prime (through kie.ai) — a guide for ✨ Revise with AI only;
+// the prompt is plain text. Distilled from Pika's HappyWan prompt guide, with points
+// from Higgsfield's where Pika is silent, and media named the way kie.ai's API names
+// them; see docs/HAPPYWAN-PROMPTING.md.
+export const HAPPYWAN_INSTRUCTIONS = [
+  "You write prompts for HappyWan, an AI video model (2–45 seconds in one pass, up to 1080p) that makes the picture and its soundtrack — dialogue in many languages, effects, music — together. It takes up to 50 reference images, 10 reference videos and 10 audio clips, or a first frame, a last frame or both; it can also edit or extend one reference video. It is strongest at camera work, physics and action, natural elements (water, fire, weather, particles), acting and sound; hands and small objects in close-up tend to morph.",
+  "References are named the way kie.ai's API names them: reference images Image1, Image2 …, reference videos Video1 …, reference audio Audio1 …, numbered in upload order within each kind. Never write @Image 1, <Picture 1>, [Image 1] or any other form, and don't invent names for files that aren't there. When the user attaches pictures to look at, describe what they show in words instead.",
+  "Give every reference one job, in a line before the story: what to take from it and what to leave behind — \"Image1 is the woman, Image2 is her dog, Image3 is the laundromat.\", \"Use only the character from Image1; ignore its background.\" Name only the traits that must be kept (\"Keep her bob, round glasses and yellow cardigan from Image1\") rather than re-describing the whole reference.",
+  "What each kind of reference controls, and how to write it: a character image or sheet — face, hair, outfit, props (\"Image1 is Mara: keep her face, braid and green coat in every shot\"); a location — the set and its light (\"Image3 is the only location. Keep its layout and light\"); a product photo or detail sheet — shape, materials, logo, selling points (\"Keep the product exactly as in Image2 and show every feature on the sheet\"); a storyboard or comic page — shot order and framing (\"Follow the panels of Image1 in order, one shot per panel\"); a poster, manual or infographic — the content to explain (\"Turn the steps in Image1 into a tutorial, one step per shot\"); a style, colour, light or material image — the look only (\"Match the colour grade of Image4; do not copy its content\"); a font or logo — lettering and the end card (\"End on the logo from Image5\"); a blocking video of grey 3D shapes or clay — positions, moves, camera and timing (\"The green cylinder in Video1 is Mara. Follow its path, the camera and the timing\"); a performance video — dance, pose or emotion (\"Video1 sets the dance moves only. The dancer is Image1\"); an edit or effects video — cut rhythm or an effect (\"Cut on the same beats as Video1 and use its soundtrack\").",
+  "An audio reference sets a voice, a whole line, a sound effect or the music; say how each one is used and when: \"Audio1 is the little one's voice: keep its pitch and accent for every line.\", \"Audio2 is the line \\\"It's ready, careful, it's hot.\\\" Use the words, pauses and stress as recorded, in the grandfather's voice.\", \"Audio3 is the oven bell. It rings once at 4s.\" A song starts at 0s, plays at its original speed and drives the cuts and the lip-sync; then say who sings, and when.",
+  "A product: give it a setting with its own logic (a market stall, a diner counter, a gas station) and show it being handled; lock it with \"Image1 is the product. Keep its shape, colour, materials and logo exactly as shown.\" With hands and no face on screen, describe the hands once so they match in every cut, and give each step its own shot and its own sound.",
+  "Lay the prompt out as: Story, Beats, Look, Sound, Rules. Story is one sentence — what the clip is, how long, and what changes from start to end. Then the beats, each on its own line: \"0–4s: [shot size and camera move]. [One main action.] [How the beat ends.]\" — one main action and one camera move per beat, the next beat starting where the last one ends, and the last ending at the clip's length. For a 20–45 second take, the same with a bar: \"0–5s | Wide, slow push-in. … Ends on [the image the next beat opens from].\"; for one continuous take, say \"one take, no cuts\" and let the camera carry the transitions. Then \"Look:\" (lens, light, palette, texture), \"Sound:\" and \"Rules:\" (what stays the same, what must not appear).",
+  "A cut-together film with several shots can instead be a brief in labelled blocks: GOAL (length and kind of film, the story in one sentence, the cast described once, how many shots and how they join), TIMELINE (\"00:00-00:02 Shot 1, [framing and camera position]: [action]. [line, if any].\" with \"Hard cut.\" between shots), VISUAL STYLE, CONSISTENCY (what stays the same, who speaks in which shot and in which language) and AUDIO.",
+  "Camera: name the move, where it starts and where it ends — push-in, pull-back, dolly zoom, crash zoom, whip pan, orbit (\"orbits 360 degrees\"), low-angle hero orbit, crane-up reveal, spiral up, FPV drone, bullet time, SnorriCam, handheld, rack focus, overcranked slow motion, fisheye, macro, tilt-shift, soft focus, locked off. One clear move per shot; stacked moves or fast pans make the picture jitter. Say where the camera is in each shot (in hand, propped on a table, at floor level) and stay on one side of the action.",
+  "Performance: show feeling through small visible actions — a dropped gaze, a held breath, pressed lips — not words like sad or angry, and keep it believable with slight, slowly, restrained, a beat of silence, \"eyes glistening, no tears falling\". An emotional beat has three parts: the setting, who is with whom and what she wants; the line or event that lands and the face's first reaction (eyes, lips, breath, hands); then how the feeling comes out — the line, how quietly, and how much she holds back. In a short close-up, lock the camera on the face and give each change its own second (one tear at 00:02, the laugh breaking at 00:03). When a physical cue would overdo it, keep the emotion and limit the cue: \"her nose keeps its natural color.\"",
+  "Action: a short setup, then a detailed moment of impact, then the follow-through — \"She drops low and lunges; he blocks with his elbow and her blade bounces back; both slide into the shallows.\" Give it weight (where each strike lands and what it moves), the whole body (footwork, ducking, shifts of weight, not just arms), momentum across cuts (open each shot from the pose the last one ended on) and rhythm (vary attacks and dodges, half a beat before each new move). Add the camera to every move, and rules such as \"stay on one side of the 180-degree line, only these two fighters, one sword each, no sparks or glowing trails.\"",
+  "Continuity: call each character and prop by the same name every time, state a rule once (\"She wears the red scarf the whole time.\"), place each person in the frame and against landmarks in the room, and vary hair or outfit colours so a crowd doesn't look alike.",
+  "Sound gets its own lines: name each sound once, close to the moment it belongs to, or end with a short sound line. Script every spoken word: who speaks, in which shot, the language and delivery, then the line in quotes — Woman A (Korean, quick, anxious): \"…\" — short enough for its beat, with a pause between speakers (when dialogue would be rushed, shorten it or ask for \"an unhurried pace, a short pause between sentences\"). With several languages, one language and voice per character, each in a fixed place, turning toward whoever they talk to. Then the ambience and effects, then the music — genre, tempo, instruments and how it changes by time (\"music box only until 15s; strings and timpani build to 33s; then a single cello note\"), or \"no vocals\" / \"No music.\" Singing: the lyrics in quotes, which voice sings them and how, everyone else's mouth closed. For silence: \"No dialogue and no music, only room tone.\" Words spoken, sung or shown keep their own language.",
+  "First and last frames: the still sets the subject, place, light and style, so describe only what moves (breath, wind in the hair, a slow blink, the action), where the camera goes (\"static shot\" keeps it still) and what is heard. A last frame sets where the shot ends. No other references and no reference names.",
+  "Editing a video: the clip is Video1 and the output keeps its length. Describe only what changes, give each change its time range, and end with \"Everything else stays the same.\"; several changes can go in one pass, and images or audio can show what a new element should look or sound like. Add an element: timing, style, look, where it is and what it does, how it enters or leaves (\"4–6s: add one white hamster in a top hat dancing on the champagne glasses, the size of the glass. Only one hamster\"). An effect: timing, style, look, where, how it starts and stops. Style or colour: timing, what it applies to, the target look (\"0–6s: the man in the white shirt becomes comic-book style; the background stays unchanged\"). Camera: timing and the new move (\"8–13s: change the camera move to an orbit\"). Swap a character: who replaces whom, counted left to right, and what carries over (\"The dancer on the far left becomes the toad in Image1; keep her moves exactly\").",
+  "Extending a video: describe only the new footage — what happens next, the camera and the sound — starting from the clip's last moment (\"She sets the cup down and turns to the window\") so the join is invisible. Only the new footage comes back, and it tends to keep the last shot's framing, so don't count on a cut to a new angle.",
+  "There is no negative prompt: say what should be seen, and put exclusions in Rules plainly — \"No music at any point.\", \"No on-screen text of any kind: no titles, captions, subtitles, logos or watermarks.\" Words that must appear on screen go in quotes, kept short.",
+  "Name one style near the start and back it with one or two concrete details — colour, material, light or brushwork — e.g. \"Anime game CG, high-detail 3D with a 2D look, hard-edged cel shading\", \"2D Japanese anime, semi-realistic cel shading, TV animation style\", \"Hand-painted watercolor, fairy-tale style, European indie animation\", \"Choppy low-frame-rate motion, wool felt texture, stylized characters\", \"Stop-motion, toy-brick style, miniature photography\", \"Hand-drawn flat colors, bold ink-brush outlines\". When styles mix, say which part gets which (\"3D characters against a hand-painted background\"). For an animated look, leave out photorealistic and 8K, which pull it toward live action, and keep the camera simple (a fixed shot, one pan, fewer cuts) when a move fights the style. Be concrete — lens, light source, palette, skin tones — instead of words like cinematic or premium — and stay within 20,000 characters.",
 ].join("\n\n");
 
 // Qwen Image 2.1 Edit (the default ComfyUI workflow) — a guide for ✨ Revise with AI
@@ -1092,6 +1117,9 @@ export function createLlm(deps) {
           return {
             id: m.id,
             name: m.display_name || m.name || m.id,
+            // A repo can be listed bare and once per downloaded quant (":Q4_K_S"),
+            // all under the same display name: the quant tells them apart.
+            quant: typeof m.quant === "string" && m.quant ? m.quant : null,
             vision: typeof vision === "boolean" ? vision : null,
             sizeBytes: Number(m.size_bytes ?? m.size) || null,
             loaded: m.loaded === true,
@@ -1457,14 +1485,17 @@ export function createLlm(deps) {
 
   // --------------------------------------------------------------- the jobs
   function setJob(job, status, message) {
+    // When this stage began, for the timer on the status line.
+    if (status && status !== job.status) job.stageAt = Date.now();
     if (status) job.status = status;
     if (message !== undefined) job.message = message;
     job.updatedAt = new Date().toISOString();
   }
 
   function publicJob(j) {
-    const { images, current, groups, clipsDone, scaled, ...rest } = j;
-    return rest;
+    const { images, current, groups, clipsDone, scaled, progress, ...rest } = j;
+    // `now`: the server's clock, so a browser with a different clock times the stage right.
+    return { ...rest, stageAt: j.stageAt || Date.parse(j.createdAt) || null, now: Date.now() };
   }
 
   function listJobs() {
@@ -1816,6 +1847,9 @@ export function createLlm(deps) {
       format,
       title: String(body.title || "").slice(0, 200),
       current: structured ? mm : prompt,
+      // A revision comes out about as long as what it revises: the basis of the
+      // estimated % while it's written (none for an empty box).
+      expectedChars: (structured ? JSON.stringify(mm) : String(prompt || "")).length || null,
       refs,
       imageIds: images.map((g) => g.id),
       images,
@@ -2222,7 +2256,7 @@ export function createLlm(deps) {
       signal,
       (chars, fix, text) => {
         if (text !== undefined) job.partial = text;
-        setJob(job, undefined, /<think>(?![\s\S]*<\/think>)/i.test(job.partial) ? "Thinking…" : `Replying… (${chars} characters)`);
+        setJob(job, undefined, `Replying… ${progressNote(job)}`);
       },
     );
     const text = stripThinking(raw);
@@ -2504,6 +2538,25 @@ export function createLlm(deps) {
     log.log?.(`LLM: loaded ${job.model} on the CPU in ${((Date.now() - t0) / 1000).toFixed(1)}s.`);
   }
 
+  // What Unsloth Studio's /v1/status says it moved to the CPU at load time (its own
+  // VRAM check decides that), as a warning — or null. Only the image encoder matters
+  // to a request without images. Other servers: null.
+  async function placementWarning(src, hasImages) {
+    if (src.kind !== "unsloth") return null;
+    let st;
+    try {
+      st = await call(src, "GET", "/v1/status");
+    } catch {
+      return null;
+    }
+    if (!st || typeof st !== "object") return null;
+    if (st.cpu_fallback_reason || st.resident_on_gpu === false || Number(st.overflow_layers) > 0)
+      return `Unsloth put part of the model on the CPU: this will be slow. Fix: a lower Context length (⚙ LLM settings) or a smaller quant.`;
+    if (hasImages && st.mmproj_fallback_reason)
+      return `Unsloth put the image encoder on the CPU: images may take minutes. Fix: --mmproj-offload in Unsloth's advanced arguments, or a lower Context length (⚙ LLM settings).`;
+    return null;
+  }
+
   async function runJob(job) {
     const src = getSource(job.sourceId);
     if (!src) throw new Error("That LLM source was removed from settings.");
@@ -2554,6 +2607,12 @@ export function createLlm(deps) {
           : job.count > 1 ? `Writing prompt ${n} of ${job.count} around its shots`
           : "Writing the prompt around its shots";
         setJob(job, "generating", `${doing}…`);
+        // Unsloth Studio may have put part of the work on the CPU when it loaded the
+        // model: say so, since it can turn seconds into many minutes.
+        const warning = await placementWarning(src, job.kind === "chat" ? !!job.hasImages : parts.length > 0);
+        if (warning && warning !== job.warning) log.warn?.(`LLM: ${src.name} (${job.model}) — ${warning}`);
+        job.warning = warning;
+        if (warning) setJob(job, undefined, `${doing}… — ⚠ ${warning}`);
         const controller = new AbortController();
         lane.request = controller;
         let result;
@@ -2565,7 +2624,7 @@ export function createLlm(deps) {
               undefined,
               fix ?
                 `${doing}… fixing the reply's JSON, attempt ${fix} of ${REPAIR_ATTEMPTS} (${chars} characters)`
-              : `${doing}… (${chars} characters)`,
+              : `${doing}… ${progressNote(job)}`,
             ),
           );
         } catch (err) {
@@ -2700,6 +2759,7 @@ export function createLlm(deps) {
       : name === "minimax_flf" ? MINIMAX_FLF_TEXT_GUIDE
       : name === "kling" ? KLING_INSTRUCTIONS
       : name === "seedance" ? SEEDANCE_INSTRUCTIONS
+      : name === "happywan" ? HAPPYWAN_INSTRUCTIONS
       : name === "qwen_edit" ? QWEN_EDIT_INSTRUCTIONS
       : name === "default" ? readSettings().options.instructions || DEFAULT_INSTRUCTIONS
       : "";
@@ -3192,7 +3252,41 @@ export function createLlm(deps) {
       // Ask for the token counts, which a stream leaves out unless asked. (kie.ai's
       // send them anyway.) `plain`: this server refused the option — see below.
       if (!plain) body.stream_options = { include_usage: true };
+      // llama.cpp streams `prompt_progress` while it reads the request. Unsloth Studio
+      // takes the option but (as of 2026-12) sends no progress; it's asked anyway.
+      if (!plain && (src.kind === "llamacpp" || src.kind === "unsloth")) body.return_progress = true;
     }
+    // Where the request is: reading it, thinking, or writing — see progressNote.
+    job.progress = { phase: "reading", at: Date.now(), read: null, think: 0, chars: 0, writeAt: null };
+    onProgress?.(0, undefined, "");
+    let thinkText = 0; // thinking sent in its own field, in characters
+    // The server log: the request going out, each change of phase, then a summary.
+    const what = `${src.name}${job.model ? ` (${job.model})` : ""} — ${job.kind || "build"} ${String(job.id).slice(0, 8)}`;
+    const imageCount = messages.reduce(
+      (k, m) => k + (Array.isArray(m.content) ? m.content.filter((p) => p.type === "image_url").length : 0),
+      0,
+    );
+    const promptChars = messages.reduce(
+      (k, m) =>
+        k + (typeof m.content === "string" ? m.content.length
+        : (m.content || []).reduce((c, p) => c + (p.text || "").length, 0)),
+      0,
+    );
+    log.log?.(`LLM: ${what}: sending ${promptChars.toLocaleString("en-US")} characters${imageCount ? ` and ${imageCount} image${imageCount === 1 ? "" : "s"}` : ""}.`);
+    const phaseSecs = { reading: 0, thinking: 0, writing: 0 };
+    let phase = "reading";
+    let phaseAt = Date.now();
+    const secs = (ms) => (ms / 1000).toFixed(1);
+    const report = () => {
+      const now = job.progress.phase;
+      if (now !== phase) {
+        phaseSecs[phase] += Date.now() - phaseAt;
+        log.log?.(`LLM: ${what}: ${phase} took ${secs(Date.now() - phaseAt)}s, now ${now}.`);
+        phase = now;
+        phaseAt = Date.now();
+      }
+      onProgress?.(text.length, undefined, text);
+    };
     let usage = null; // what the server says this request used
     const sawUsage = (u) => {
       const next = readUsage(u);
@@ -3235,7 +3329,7 @@ export function createLlm(deps) {
       if (!r.ok) {
         const t = await r.text().catch(() => "");
         // A server that won't take stream_options: ask again without it.
-        if (body.stream_options && (r.status === 400 || r.status === 422) && /stream_options|include_usage|extra|unknown|unexpected|unrecognized/i.test(t)) {
+        if ((body.stream_options || body.return_progress) && (r.status === 400 || r.status === 422) && /stream_options|include_usage|return_progress|extra|unknown|unexpected|unrecognized/i.test(t)) {
           clearTimeout(idleTimer);
           return completeOnce(job, src, messages, temperature, hasImages, signal, onProgress, true);
         }
@@ -3266,6 +3360,7 @@ export function createLlm(deps) {
               .map((c) => c.text)
               .join("")
           : j.choices?.[0]?.message?.content || "";
+        job.progress.chars = text.length;
       } else {
         const reader = r.body.getReader();
         const dec = new TextDecoder();
@@ -3289,13 +3384,38 @@ export function createLlm(deps) {
               // Anthropic: message_start (input) and message_delta (output); Responses:
               // response.completed; chat completions: a chunk with `usage`.
               sawUsage(j.usage || j.message?.usage || j.response?.usage);
+              // llama.cpp: how much of the request it has read (cached tokens count).
+              const pp = j.prompt_progress;
+              if (pp && Number(pp.total) > 0) {
+                job.progress.read = { done: Math.min(Number(pp.processed) || 0, Number(pp.total)), total: Number(pp.total) };
+                report();
+              }
+              // Thinking in its own field: chat completions (reasoning_content or
+              // reasoning), Anthropic's thinking_delta, the Responses reasoning events.
+              const thought =
+                anthropic ? j.type === "content_block_delta" && j.delta?.type === "thinking_delta" && j.delta.thinking
+                : responses ? /^response\.reasoning(_summary)?_text\.delta$/.test(j.type || "") && j.delta
+                : j.choices?.[0]?.delta?.reasoning_content || j.choices?.[0]?.delta?.reasoning;
+              if (typeof thought === "string" && thought) {
+                thinkText += thought.length;
+                Object.assign(job.progress, { phase: "thinking", think: thinkText });
+                report();
+              }
               const piece =
                 anthropic ? j.type === "content_block_delta" && j.delta?.type === "text_delta" && j.delta.text
                 : responses ? j.type === "response.output_text.delta" && j.delta
                 : j.choices?.[0]?.delta?.content;
               if (piece) {
                 text += piece;
-                onProgress?.(text.length, undefined, text);
+                // Thinking inline, as <think>…</think> at the start of the text.
+                const close = text.search(/<\/think>/i);
+                const p = job.progress;
+                if (/^\s*<think>/i.test(text) && close < 0) Object.assign(p, { phase: "thinking", think: thinkText + text.length });
+                else {
+                  p.chars = close >= 0 ? text.length - close - 8 : text.length;
+                  if (p.phase !== "writing") Object.assign(p, { phase: "writing", writeAt: Date.now() });
+                }
+                report();
               }
             } catch (err) {
               if (err instanceof SyntaxError) continue;
@@ -3305,6 +3425,7 @@ export function createLlm(deps) {
         }
       }
     } catch (err) {
+      log.log?.(`LLM: ${what}: stopped after ${secs(Date.now() - job.progress.at)}s, while ${phase} — ${signal.aborted ? "cancelled or paused" : err.message}.`);
       if (signal.aborted) throw signal.reason || err;
       if (idle.signal.aborted) throw idle.signal.reason;
       if (err.cause?.code) throw new Error(`Can't reach ${src.name} (${err.cause.code})`);
@@ -3312,6 +3433,23 @@ export function createLlm(deps) {
     } finally {
       clearTimeout(idleTimer);
     }
+    phaseSecs[phase] += Date.now() - phaseAt;
+    const p = job.progress;
+    const tokens = usage?.output != null ? `${usage.output.toLocaleString("en-US")} tokens out` : null;
+    log.log?.(
+      `LLM: ${what}: done in ${secs(Date.now() - p.at)}s — ` +
+        [
+          `read ${secs(phaseSecs.reading)}s`,
+          phaseSecs.thinking && `thought ${secs(phaseSecs.thinking)}s (${p.think.toLocaleString("en-US")} characters)`,
+          `wrote ${p.chars.toLocaleString("en-US")} characters in ${secs(phaseSecs.writing)}s`,
+          phaseSecs.writing >= 1000 && p.chars && `≈ ${Math.round(p.chars / 4 / (phaseSecs.writing / 1000))} tokens/s`,
+          usage?.input != null && `${usage.input.toLocaleString("en-US")} tokens in`,
+          tokens,
+        ]
+          .filter(Boolean)
+          .join(", ") +
+        ".",
+    );
     addUsage(job, usage, messages);
     return text;
   }
@@ -3636,6 +3774,32 @@ function stripThinking(raw) {
     .replace(/<think>[\s\S]*?<\/think>/gi, "")
     .replace(/^[\s\S]*<\/think>/i, "")
     .trim();
+}
+
+// Where a request is, in a few words, from job.progress (set in completeOnce):
+// "reading the request 40%", "thinking (2,310 characters)", "writing 1,204 characters,
+// ~45%, ≈ 21 tokens/s". The % is an estimate from job.expectedChars (the length of
+// what is revised); tokens are taken as 4 characters.
+function progressNote(job) {
+  const note = progressPhase(job);
+  return job.warning ? `${note} — ⚠ ${job.warning}` : note;
+}
+function progressPhase(job) {
+  const p = job.progress;
+  if (!p) return "";
+  const n = (x) => x.toLocaleString("en-US");
+  if (p.phase === "reading")
+    return p.read ? `reading the request ${Math.floor((100 * p.read.done) / p.read.total)}%` : "reading the request";
+  if (p.phase === "thinking") return `thinking (${n(p.think)} characters)`;
+  const bits = [`writing ${n(p.chars)} characters`];
+  // Past ~95% the estimate means little (a guide or "more detail" makes it longer).
+  if (job.expectedChars > 0) {
+    const pct = Math.floor((100 * p.chars) / job.expectedChars);
+    bits.push(pct < 95 ? `~${pct}%` : "longer than the original");
+  }
+  const secs = (Date.now() - (p.writeAt || p.at)) / 1000;
+  if (secs >= 2 && p.chars > 0) bits.push(`≈ ${Math.round(p.chars / 4 / secs)} tokens/s`);
+  return bits.join(", ");
 }
 
 // A quick-revise reply → { prompt }: the text as written, minus a <think> block, a

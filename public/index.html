@@ -352,6 +352,11 @@
         <div class="hist-head-toggles">
           <span class="hist-toggle-label">Filter:</span>
           <span id="histTagChips" class="ve-lib-chips hist-tag-chips"></span>
+          <label class="inline hist-toggle" title="Hide cards whose output is smaller than this many megapixels (empty = off). Cards with no known size stay shown.">
+            Min
+            <input type="number" id="histMinMp" min="0" step="0.1" placeholder="—" inputmode="decimal" />
+            MP
+          </label>
           <label class="inline hist-toggle" title="Auto-tag a finished generation as draft when its output is at or below this many megapixels (0 = off)">
             Auto-draft ≤
             <input type="number" id="autoDraftMax" min="0" step="0.1" value="0" />

@@ -87,8 +87,8 @@ GENie starts itself, any **OpenAI-compatible** server, or **kie.ai**'s chat mode
   list from a short description; you edit the shots, and it writes the rest of each
   prompt around them.
 - **✨ Revise with AI** — say what to change in a prompt and get it rewritten, following
-  the prompting guide for the model you're on (Seedance, Kling, MiniMax — reference,
-  text and first/last frame — and Qwen Edit).
+  the prompting guide for the model you're on (Seedance, Kling, HappyWan, MiniMax —
+  reference, text and first/last frame — and Qwen Edit).
   Each project keeps a history of its revisions: the prompt before, what you asked, and
   the result.
 - **✨ Analyze images** — fills in a subject's definition from its reference images.
