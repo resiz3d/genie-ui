@@ -8,6 +8,7 @@
 //                          image/video generator and an LLM, so its key lives here once
 //   ⇧ Video Upscalers   — which upscalers (kie.ai tiers, ComfyUI workflows) a History
 //                          card's ⇧ Upscale offers, and the default its button runs
+//   🎨 Display          — layout choices (History cards stacked, as on a phone)
 //
 // Each tab saves on its own. Everything is kept on the server (settings/*.json), so
 // nothing here needs .env — and API keys never come back to the browser.
@@ -38,6 +39,7 @@
     { id: "llm", icon: "💬", label: "LLM" },
     { id: "providers", icon: "☁", label: "Online providers" },
     { id: "upscalers", icon: "⇧", label: "Video Upscalers" },
+    { id: "display", icon: "🎨", label: "Display" },
   ];
   const TAB_KEY = "genie_settings_tab";
 
@@ -545,5 +547,27 @@
     } finally {
       vu.save.disabled = false;
     }
+  });
+
+  // --------------------------------------------------------- 🎨 Display tab
+  // Takes effect as soon as it's ticked (no Save): a pref on the server, so every
+  // browser that opens GENie gets the same layout.
+  const disp = pane("display");
+  disp.innerHTML = `
+    <h4 class="llm-h4 settings-h4">History</h4>
+    <label class="inline disp-opt"><input type="checkbox" class="disp-stacked" />
+      Always stack History cards — preview on top, details below</label>
+    <p class="muted settings-intro">Without this, cards put the preview beside the details when there's
+      room, and stack only on a narrow screen.</p>
+    <div class="modal-actions">
+      <button type="button" class="btn-secondary settings-cancel">Close</button>
+    </div>`;
+  const stackedBox = $(".disp-stacked", disp);
+  onShow.display = () => {
+    stackedBox.checked = getPref(HIST_STACKED_KEY) === "1";
+  };
+  stackedBox.addEventListener("change", () => {
+    setPref(HIST_STACKED_KEY, stackedBox.checked ? "1" : "0");
+    document.documentElement.classList.toggle("hist-stacked", stackedBox.checked);
   });
 })();

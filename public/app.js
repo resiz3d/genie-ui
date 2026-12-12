@@ -130,6 +130,12 @@ function setPref(key, value) {
   }).catch(() => {});
 }
 
+// ⚙ Settings › Display: History cards always laid out as on a phone — media on top,
+// details below — however wide the window. A class on <html>, so it applies before
+// the first card is drawn.
+const HIST_STACKED_KEY = "genie_hist_stacked";
+document.documentElement.classList.toggle("hist-stacked", getPref(HIST_STACKED_KEY) === "1");
+
 // Where generations run (settings/generation.json, edited in ⚙ Settings): the ComfyUI
 // servers, which of them is picked, and whether there's a kie.ai key.
 let genSettings = serverSettings.generation || {

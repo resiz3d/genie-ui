@@ -1791,6 +1791,23 @@ img.zoomable {
   }
 }
 
+/* ⚙ Settings › Display › "Always stack History cards": the phone layout (media on
+   top, full width) at every width. */
+.hist-stacked .hist-card,
+.hist-stacked .hist-live.has-preview {
+  flex-direction: column;
+}
+.hist-stacked .hist-card {
+  --hist-thumb-max: min(520px, 65svh);
+}
+.hist-stacked .hist-thumb,
+.hist-stacked .hist-live-thumb,
+.hist-stacked .hist-card .hist-placeholder,
+.hist-stacked .hist-card video,
+.hist-stacked .hist-card .hist-img {
+  width: 100%;
+}
+
 /* --- ComfyUI (local models) --- */
 .comfy-gallery {
   margin-top: 8px;
