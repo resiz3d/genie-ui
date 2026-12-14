@@ -662,6 +662,16 @@ img.zoomable {
   font-size: 0.85rem;
 }
 
+/* Reference files' count and size, under the dropzone */
+.ref-size {
+  margin-top: 0.3rem;
+  text-align: left;
+  font-size: 0.8rem;
+}
+.ref-size.over-limit {
+  color: var(--error);
+}
+
 .browse {
   color: var(--accent);
   text-decoration: underline;

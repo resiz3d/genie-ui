@@ -485,6 +485,11 @@ let nextUid = 1;
 
 const KIND_LABEL = { image: "Image", video: "Video", audio: "Audio" };
 
+function fmtBytes(b) {
+  if (b >= 1048576) return `${(b / 1048576).toFixed(b >= 10485760 ? 0 : 1)} MB`;
+  return `${Math.max(1, Math.round(b / 1024))} KB`;
+}
+
 // `kind` is the list's DOM/id namespace (image/video/audio/firstFrame/lastFrame).
 // opts.mediaType is the actual media family for rendering + file-type filtering
 // (defaults to kind); opts.single caps the list at one item (first/last frame).
@@ -546,6 +551,10 @@ function makeMediaList(kind, opts = {}) {
       dropzone.after(tailsEl);
     }
   }
+  // "3 files · 1.4 MB total · largest 512 KB" under the dropzone.
+  const sizeEl = document.createElement("p");
+  sizeEl.className = "dz-hint ref-size hidden";
+  (tailsEl || dropzone).after(sizeEl);
   const reorderType = `${REORDER_TYPE}-${kind}`; // reorder stays within one list
   const roomFor = (n = 1) => list.items.length + n <= max;
 
@@ -622,9 +631,54 @@ function makeMediaList(kind, opts = {}) {
         thumbs.appendChild(div);
       }
       clearBtn.classList.toggle("hidden", list.items.length === 0);
+      list.renderSize();
       list.renderTails();
       updateEstimate();
       opts.onChange?.(); // reference labels depend on what's filled across all fields
+    },
+
+    // File count, total and largest size of the ready files. Local files' sizes come
+    // from a HEAD request (once per item); a pasted URL's size isn't known.
+    renderSize() {
+      const ready = list.items.filter((i) => i.status === "ready");
+      if (!ready.length) {
+        sizeEl.classList.add("hidden");
+        return;
+      }
+      for (const item of ready) {
+        if (item.bytes !== undefined) continue;
+        const src = item.localId || item.outputUrl ? item.thumb : null;
+        if (!src || !src.startsWith("/")) {
+          item.bytes = null;
+          continue;
+        }
+        item.bytes = null; // asked once; null until it lands
+        fetch(src, { method: "HEAD" })
+          .then((r) => Number(r.headers.get("content-length")) || null)
+          .catch(() => null)
+          .then((b) => {
+            item.bytes = b;
+            if (b) list.renderSize();
+          });
+      }
+      const known = ready.map((i) => i.bytes).filter((b) => b > 0);
+      const total = known.reduce((a, b) => a + b, 0);
+      const largest = known.length ? Math.max(...known) : 0;
+      const unknown = ready.length - known.length;
+      // kie.ai's image models take at most 10 MB per image (a per-file limit, not a total).
+      const perFileMax =
+        mediaType === "image" && typeof isSeedream === "function" && isSeedream() ? 10 * 1048576 : 0;
+      const over = perFileMax && largest > perFileMax;
+      const n = ready.length;
+      sizeEl.textContent =
+        `${n} file${n > 1 ? "s" : ""}` +
+        (known.length ? ` · ${fmtBytes(total)} total` : "") +
+        (known.length > 1 ? ` · largest ${fmtBytes(largest)}` : "") +
+        (unknown && known.length ? ` (${unknown} URL${unknown > 1 ? "s" : ""} not counted)` : "") +
+        (over ? " — over the 10 MB per-image limit" : "");
+      sizeEl.classList.toggle("over-limit", !!over);
+      sizeEl.title = perFileMax ? "Seedream takes at most 10 MB per image; there's no limit on the total." : "";
+      sizeEl.classList.remove("hidden");
     },
 
     // One tail row per ready file, numbered like its thumbnail. Lengths are probed
@@ -705,6 +759,7 @@ function makeMediaList(kind, opts = {}) {
           remoteUrl: null,
           thumb: reader.result,
           name: file.name,
+          bytes: file.size || undefined,
           status: "saving",
         };
         list.items.push(entry);

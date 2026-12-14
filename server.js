@@ -4,7 +4,7 @@ import { blankPersonalContent } from "./comfy-blank.js";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { randomUUID, createHash, timingSafeEqual } from "node:crypto";
+import { randomUUID, randomBytes, createHash, timingSafeEqual } from "node:crypto";
 import { spawn, execFile } from "node:child_process";
 import os from "node:os";
 import {
@@ -856,6 +856,16 @@ app.use("/input", express.static(INPUT_DIR)); // saved reference media (per-proj
 // inflation, ~25% less upstream bandwidth than the old base64 endpoint).
 // Returns downloadUrl.
 async function uploadToKie(buf, mime, fileName) {
+  // kie.ai hosts the file under this name verbatim: a space (or other URL-unsafe
+  // character) in it gives a URL the models' fetchers can't load ("Image fetch
+  // failed"), and a repeated name overwrites the earlier file. So upload under a
+  // safe, unique name.
+  if (fileName) {
+    const ext = (path.extname(fileName).match(/^\.[A-Za-z0-9]{1,5}$/) || [""])[0];
+    const stem = path.basename(fileName, path.extname(fileName))
+      .replace(/[^A-Za-z0-9._-]+/g, "-").replace(/^[-.]+|[-.]+$/g, "").slice(0, 60) || "file";
+    fileName = `${stem}-${Date.now().toString(36)}${randomBytes(3).toString("hex")}${ext.toLowerCase()}`;
+  }
   const form = new FormData();
   form.append("file", new Blob([buf], { type: mime }), fileName || "file");
   form.append("uploadPath", "seedance-app/references");
