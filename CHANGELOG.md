@@ -12,6 +12,13 @@ heading for that version with the date, commit, then tag the commit `vX.Y.Z`.
 
 ### Added
 
+- **Kling 4.5 (kie.ai)** — two new entries in the model dropdown,
+  `kling-4.5-preview/text-to-video` and `kling-4.5-preview/image-to-video`. 3–45 s,
+  480p or 1080p, audio always on. Text-to-video adds an aspect ratio (auto, 21:9, 16:9,
+  4:3, 1:1, 3:4, 9:16); image-to-video takes a first frame and an optional last frame,
+  and may run without a prompt. Prompts can be up to 52,000 English characters (22,000
+  in other scripts). The cost estimate uses kie.ai's published rate (8.8 credits/s at
+  480p, 35.4 at 1080p). API notes in [docs/kie-api/kling-4-5.md](docs/kie-api/kling-4-5.md).
 - **HappyWan and HappyWan Prime (kie.ai)** — two new entries in the model dropdown
   (`happywan/video`, `happywan/video-prime`; same parameters). The form is Wan 3.0's
   with more room: up to 45 s, 50 reference images, 10 videos and 10 audio clips (45 s

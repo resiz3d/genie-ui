@@ -3174,6 +3174,18 @@ function updateEstimate() {
   }
 
   const resolution = document.getElementById("resolution").value;
+  // Kling 4.5: kie.ai publishes a flat rate per second at each resolution.
+  if (isKling45()) {
+    const rate = KLING45_CREDITS_PER_SEC[resolution];
+    const secs = Number(document.getElementById("duration").value) || 0;
+    const est = Math.round(rate * secs);
+    estimateEl.innerHTML =
+      secs > 0 ?
+        `Est. cost: ~<b>${est.toLocaleString()}</b> credits (${secs} s × ${rate}/s)${batchCostNote(est)}`
+      : `Cost: ${rate} credits per second of video`;
+    estimateEl.title = "kie.ai's published Kling 4.5 price (audio included; promotional, may change)";
+    return;
+  }
   // A HappyWan edit comes out about as long as its reference video.
   const duration =
     happyWanTask() === "edit" ? refVideoSeconds() : (
@@ -3418,6 +3430,11 @@ const KLING_RESOLUTIONS = [
   ["720p", "720p"],
   ["1080p", "1080p"],
 ];
+// Kling 4.5 Preview: 480p or 1080p (its default).
+const KLING45_RESOLUTIONS = [
+  ["480p", "480p"],
+  ["1080p", "1080p"],
+];
 // Wan 3.0's enum is the same ladder in capitals.
 const WAN_RESOLUTIONS = [
   ["480P", "480p"],
@@ -3439,6 +3456,14 @@ const isH3Ref = () => modelSelect.value === "minimax-h3/reference-to-video";
 const isKling = () => modelSelect.value.startsWith("kling-4.0/");
 const isKlingRef = () => modelSelect.value === "kling-4.0/reference-to-video";
 const isKlingKey = () => modelSelect.value === "kling-4.0/keyframe-to-video";
+// Kling 4.5 Preview — a separate family from 4.0 with a much plainer form:
+// text-to-video (prompt only) and image-to-video (a required first frame, optional
+// last frame, no aspect_ratio). No references, no @ mentions, audio always on.
+const isKling45 = () => modelSelect.value.startsWith("kling-4.5-preview/");
+const isKling45T2V = () => modelSelect.value === "kling-4.5-preview/text-to-video";
+const isKling45I2V = () => modelSelect.value === "kling-4.5-preview/image-to-video";
+// kie.ai's published Kling 4.5 price per second of output, by resolution (audio included).
+const KLING45_CREDITS_PER_SEC = { "480p": 8.8, "1080p": 35.4 };
 // Wan 3.0 (standard and the faster Prime) — one model id for every mode, Seedance-style
 // field names, and the same references-or-frames choice as Seedance 2.5.
 const isWan = () => modelSelect.value.startsWith("wan/3-0-video");
@@ -3472,6 +3497,7 @@ function frameMode() {
 // H3 image-to-video has no reference-image alternative — it is always the frame form.
 const usesFrames = () =>
   isH3I2V() ||
+  isKling45I2V() ||
   isKlingKey() ||
   ((isSeedanceVideo() || isWanFamily()) && frameMode() === "frames");
 // Models whose first/last-frame mode shuts out every reference (video and audio too)
@@ -3486,11 +3512,12 @@ const framesExcludeAllRefs = () => is25() || isWanFamily();
 const usesRefMedia = () =>
   !isSeedream() &&
   (!isH3() || isH3Ref()) &&
+  !isKling45() &&
   !isKlingKey() &&
   !(framesExcludeAllRefs() && usesFrames());
 // Kling keyframe-to-video uses the image list for its middle keyframes.
 const usesRefImages = () =>
-  !isT2I() && !isH3T2V() && (isKlingKey() || !usesFrames());
+  !isT2I() && !isH3T2V() && !isKling45() && (isKlingKey() || !usesFrames());
 const isI2I = () =>
   isSeedream() && modelSelect.value.endsWith("-image-to-image");
 const isT2I = () =>
@@ -3516,6 +3543,8 @@ const MAX_RESOLUTION = {
 const hasAdaptiveAspect = () => isSeedanceVideo() || isH3Ref();
 // Kling 4.0 has its own short list, with "auto" (follow the references/frames).
 const KLING_ASPECTS = ["auto", "16:9", "9:16", "1:1", "21:9"];
+// Kling 4.5 text-to-video: "auto" (a ratio named in the prompt, else 16:9) plus six.
+const KLING45_ASPECTS = ["auto", "21:9", "16:9", "4:3", "1:1", "3:4", "9:16"];
 // Wan 3.0: adaptive (its default) plus five fixed ratios — no 21:9.
 const WAN_ASPECTS = ["adaptive", "16:9", "4:3", "1:1", "3:4", "9:16"];
 // HappyWan: the same, plus 21:9.
@@ -3656,6 +3685,8 @@ const VIDEO_VARIANT_LABEL = {
   "minimax-h3/reference-to-video": "H3 ref2v",
   "kling-4.0/reference-to-video": "Kling 4 ref2v",
   "kling-4.0/keyframe-to-video": "Kling 4 keyframes",
+  "kling-4.5-preview/text-to-video": "Kling 4.5 t2v",
+  "kling-4.5-preview/image-to-video": "Kling 4.5 i2v",
   "wan/3-0-video": "Wan 3",
   "wan/3-0-video-prime": "Wan 3 Prime",
   "happywan/video": "HappyWan",
@@ -3674,6 +3705,9 @@ function videoModelLabel(model) {
   }
   if ((model || "").startsWith("kling-4.0/")) {
     return `Kling 4.0 (${model.slice("kling-4.0/".length)})`;
+  }
+  if ((model || "").startsWith("kling-4.5-preview/")) {
+    return `Kling 4.5 (${model.slice("kling-4.5-preview/".length)})`;
   }
   if (model === "wan/3-0-video") return "Wan 3.0";
   if (model === "wan/3-0-video-prime") return "Wan 3.0 Prime";
@@ -3930,6 +3964,7 @@ function applyModelUI() {
   const frames = is25();
   const h3 = isH3();
   const kling = isKling();
+  const kling45 = isKling45();
   const wan = isWanFamily();
   const happy = isHappyWan();
   // Reference video/audio belong to Seedance and to H3's reference-to-video only.
@@ -3943,13 +3978,13 @@ function applyModelUI() {
   // nsfw_checker. Wan 3.0 has an audio switch and the checker, but no web_search.
   document
     .getElementById("genAudioField")
-    .classList.toggle("hidden", seedream || h3 || kling);
+    .classList.toggle("hidden", seedream || h3 || kling || kling45);
   document
     .getElementById("webSearchField")
-    .classList.toggle("hidden", seedream || h3 || kling || wan);
+    .classList.toggle("hidden", seedream || h3 || kling || kling45 || wan);
   document
     .getElementById("nsfwField")
-    .classList.toggle("hidden", h3 || kling);
+    .classList.toggle("hidden", h3 || kling || kling45);
   document
     .getElementById("keepSoundField")
     .classList.toggle("hidden", !isKlingRef());
@@ -3990,10 +4025,10 @@ function applyModelUI() {
     : wan ?
       `(up to ${lim.image} — mention as Image1, Image2 …; videos Video1 …, audio Audio1 …)`
     : "(drag files or URLs in, or click to browse)";
-  // H3 image-to-video takes no aspect_ratio — the frames decide it.
+  // H3 and Kling 4.5 image-to-video take no aspect_ratio — the frames decide it.
   document
     .getElementById("aspectField")
-    .classList.toggle("hidden", isH3I2V());
+    .classList.toggle("hidden", isH3I2V() || isKling45I2V());
   // Seedance video models make reference images and first/last frames mutually
   // exclusive, so a toggle chooses which set is shown. `refsHidden` hides
   // reference images (text-to-image, or any Seedance model in frames mode); the
@@ -4034,19 +4069,22 @@ function applyModelUI() {
     s55i2i ? ["auto", ...IMAGE_ASPECTS]
     : seedream ? IMAGE_ASPECTS
     : kling ? KLING_ASPECTS
+    : kling45 ? KLING45_ASPECTS
     : happy ? HAPPYWAN_ASPECTS
     : wan ? WAN_ASPECTS
     : hasAdaptiveAspect() ? VIDEO_ASPECTS_ADAPTIVE
     : VIDEO_ASPECTS,
     // 2.5, H3 reference-to-video and Wan 3.0 document adaptive as the default
     frames || isH3Ref() || wan ? "adaptive"
-    : kling || s55i2i ? "auto"
+    : kling || kling45 || s55i2i ? "auto"
     : "16:9",
   );
   if (h3) {
     setResolutionOptions(H3_RESOLUTIONS, "2K");
   } else if (kling) {
     setResolutionOptions(KLING_RESOLUTIONS, "720p");
+  } else if (kling45) {
+    setResolutionOptions(KLING45_RESOLUTIONS, "1080p");
   } else if (wan) {
     setResolutionOptions(WAN_RESOLUTIONS, "720P");
   } else {
@@ -4069,9 +4107,9 @@ function applyModelUI() {
   // Seedance 2.5, Kling 4.0 and Wan 3.0 allow up to 30s (Kling from 3s, Wan from
   // 2s); the other video models cap at 15s.
   const durInput = document.getElementById("duration");
-  // HappyWan goes to 45s.
-  durInput.min = wan ? 2 : kling ? 3 : 4;
-  durInput.max = happy ? 45 : frames || kling || wan ? 30 : 15;
+  // HappyWan and Kling 4.5 go to 45s (Kling 4.5 from 3s).
+  durInput.min = wan ? 2 : kling || kling45 ? 3 : 4;
+  durInput.max = happy || kling45 ? 45 : frames || kling || wan ? 30 : 15;
   if (Number(durInput.value) > Number(durInput.max))
     durInput.value = durInput.max;
   syncHappyWanTask();
@@ -7903,7 +7941,8 @@ async function pollComfyJob(job) {
 
 // --- prompt length counter -----------------------------------------------
 // Caps per the model docs: Seedance 20,000 (2.5: 20,480); Seedream Lite 3,000; Pro
-// and 5.5 5,000; MiniMax H3 7,000; Kling 4.0 8,000.
+// and 5.5 5,000; MiniMax H3 7,000; Kling 4.0 8,000; Kling 4.5 52,000 (all-English
+// text — see kling45PromptLoad for mixed scripts).
 const promptEl = document.getElementById("prompt");
 const promptCount = document.getElementById("promptCount");
 const promptCapHint = document.getElementById("promptCapHint");
@@ -7911,9 +7950,19 @@ const promptCapHint = document.getElementById("promptCapHint");
 function promptCap() {
   if (isH3()) return 7000;
   if (isKling()) return 8000;
+  if (isKling45()) return 52000;
   if (is25()) return 20480;
   if (!isSeedream()) return 20000;
   return isSeedreamPro() || isSeedream55() ? 5000 : 3000;
+}
+
+// Kling 4.5's length rule: English characters ÷ 52,000 + other characters ÷ 22,000
+// must be ≤ 1. ASCII counts as English.
+function kling45PromptLoad(text) {
+  let ascii = 0;
+  let other = 0;
+  for (const ch of text) ch.codePointAt(0) < 128 ? ascii++ : other++;
+  return ascii / 52000 + other / 22000;
 }
 
 function updatePromptCount() {
@@ -12927,6 +12976,23 @@ function collectInput(resolved, prompt = promptEl.value) {
     }
     return input;
   }
+  // Kling 4.5: prompt, duration and resolution; text-to-video adds aspect_ratio,
+  // image-to-video the frames. Audio is always generated — there's no switch.
+  if (isKling45()) {
+    const input = {
+      model: modelSelect.value,
+      prompt,
+      duration: Number(durEl.value),
+      resolution: resolutionSelect.value,
+    };
+    if (isKling45I2V()) {
+      if (resolved.firstFrame?.[0]) input.first_frame_url = resolved.firstFrame[0];
+      if (resolved.lastFrame?.[0]) input.last_frame_url = resolved.lastFrame[0];
+    } else {
+      input.aspect_ratio = aspectSelect.value;
+    }
+    return input;
+  }
   // Kling 4.0: its own field names, and no audio/web_search/nsfw switches.
   if (isKling()) {
     const input = {
@@ -13109,6 +13175,8 @@ async function submitKieRuns(fromSaved, plan) {
   // The API rejects a reference-to-video run carrying only audio.
   if (isH3Ref() && !ready("image") && !ready("video"))
     return fail("MiniMax H3 reference-to-video needs at least one reference image or video.");
+  if (isKling45I2V() && !ready("firstFrame"))
+    return fail("Kling 4.5 image-to-video needs a first frame (the last frame is optional).");
   if (isKlingKey()) {
     // Total frames (first + middle + last) are capped by the duration.
     const secs = Number(document.getElementById("duration").value) || 5;
@@ -13210,6 +13278,13 @@ async function submitKieRuns(fromSaved, plan) {
   // kie.ai's own message for this is just "This field is required".
   if (isKling() && runs.some((r) => !r.prompt.trim()))
     return fail("Kling 4.0 needs a prompt.");
+  // Kling 4.5 image-to-video may run without one (it animates the frame).
+  if (isKling45T2V() && runs.some((r) => !r.prompt.trim()))
+    return fail("Kling 4.5 text-to-video needs a prompt.");
+  if (isKling45() && runs.some((r) => kling45PromptLoad(r.prompt) > 1))
+    return fail(
+      "This prompt is too long for Kling 4.5: it takes 52,000 English characters or 22,000 in other scripts, and mixed text counts both ways.",
+    );
   if (isSeedream55() && runs.some((r) => r.prompt.trim().length < 5))
     return fail("Seedream 5.5 needs a prompt of at least 5 characters.");
   const longest = runs.reduce((a, r) => (r.prompt.length > a.prompt.length ? r : a));
@@ -14124,6 +14199,7 @@ function creditCategory(model) {
   if (m.startsWith("seedream/")) return seedreamLabel(m);
   if (m.startsWith("minimax-h3/")) return "MiniMax H3";
   if (m.startsWith("kling-4.0/")) return "Kling 4.0";
+  if (m.startsWith("kling-4.5-preview/")) return "Kling 4.5";
   if (m === "wan/3-0-video") return "Wan 3.0";
   if (m === "wan/3-0-video-prime") return "Wan 3.0 Prime";
   if (m === "happywan/video") return "HappyWan";

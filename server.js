@@ -910,6 +910,8 @@ const ALLOWED_MODELS = new Set([
   "minimax-h3/reference-to-video",
   "kling-4.0/reference-to-video",
   "kling-4.0/keyframe-to-video",
+  "kling-4.5-preview/text-to-video",
+  "kling-4.5-preview/image-to-video",
   "wan/3-0-video",
   "wan/3-0-video-prime",
   "happywan/video",
@@ -4449,6 +4451,8 @@ function modelLabel(model) {
   }
   if (m.startsWith("kling-4.0/"))
     return `Kling 4.0 (${m.slice("kling-4.0/".length)})`;
+  if (m.startsWith("kling-4.5-preview/"))
+    return `Kling 4.5 (${m.slice("kling-4.5-preview/".length)})`;
   if (m === "wan/3-0-video") return "Wan 3.0";
   if (m === "wan/3-0-video-prime") return "Wan 3.0 Prime";
   if (m === "happywan/video") return "HappyWan";
