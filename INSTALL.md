@@ -162,15 +162,20 @@ Same four ideas, slightly different clicks:
 
 ## Updating to a newer version
 
-Easiest zero-git method: download the ZIP again and extract it to a **new**
-folder, then copy these items from your **old** folder into the new one so you
-keep your key, media, and history:
+If you downloaded the ZIP, you can unzip the new version straight over your app
+folder: your key, settings, history, media and other personal files aren't part of
+the download, so nothing of yours is replaced.
 
-- `.env` (if you made one) and the `settings` folder
-- `history.json`, `images.json`, `projects.json` (whichever exist)
-- the `output`, `input` and `projects` folders
+1. Stop the app, download the ZIP again and unzip it in Downloads.
+2. Copy the **contents** of the unzipped folder (the one containing `server.js`) into
+   your app folder, replacing files when asked. On a Mac, don't drag folders over in
+   Finder (its Replace deletes the old folder first); run
+   `ditto ~/Downloads/genie-ui-main .` in Terminal from your app folder instead.
+3. Run `npm install` once, then `npm start` as usual.
 
-Then run `npm install` once in the new folder and `npm start` as usual.
+The README's [Updating to a newer version](README.md#updating-to-a-newer-version-complete-beginner)
+has the details, the full list of personal files, and how to update into a fresh
+folder instead.
 
 ## One last thing
 

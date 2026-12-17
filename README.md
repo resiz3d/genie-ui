@@ -230,14 +230,19 @@ New features and fixes land over time. How you update depends on how you first
 `.git` folder, you cloned it — use the git steps. If you downloaded and unzipped
 a file, use the ZIP steps.
 
-Whichever method you use, your personal stuff is always kept:
+Whichever method you use, your personal stuff is always kept. None of it is part
+of the download — it's left out of GitHub on purpose — so an update can't replace it:
 
 - **`.env`** and the **`settings` folder** — your password and options, your ComfyUI /
   LLM servers and your API key
-- **`history.json`, `images.json`, `projects.json`** — your generation history,
-  gallery, and projects
-- **the `output`, `input` and `projects` folders** — your generated results,
-  reference media, and each project's saved prompts
+- **`history.json`, `images.json`, `projects.json`, `project-folders.json`** — your
+  generation history, gallery, projects and project folders
+- **`wildcards.json`, `variables.json`, `tags.json`, `video-edits.json`** — your
+  wildcards, variables, tags and video-editor projects
+- **the `output`, `input`, `projects` and `exports` folders** — your generated
+  results, reference media, each project's saved prompts, and exports
+- **the `plugins` folder** and **your own workflows in `workflows`** (everything there
+  except `workflows/default`)
 
 > 💡 Five-second safety net: before updating, make a copy of your whole app
 > folder (right-click → Copy, then Paste) so you can fall back to it if anything
@@ -245,20 +250,28 @@ Whichever method you use, your personal stuff is always kept:
 
 ### If you downloaded the ZIP
 
-You're not using git, so you re-download and carry your personal files across:
+You can unzip the new version straight over your app folder. Since your personal
+files aren't in the download, nothing of yours gets replaced.
 
-1. On the project's GitHub page, click the green **`<> Code`** button →
-   **Download ZIP**, and unzip it into a **new** folder (don't overwrite the old
-   one yet).
-2. From your **old** app folder, copy these into the **new** folder, replacing
-   what's there when asked:
-   - the file `.env`
-   - any of `history.json`, `images.json`, `projects.json` that exist
-   - the `output`, `input` and `projects` folders
+1. **Stop the app** (Ctrl+C in its terminal window).
+2. On the project's GitHub page, click the green **`<> Code`** button →
+   **Download ZIP**, and unzip it in your Downloads folder. You get a folder named
+   something like `genie-ui-main`; open it (the one containing `server.js`).
+3. Copy its **contents** — not the folder itself — into your app folder:
 
-   *(These files are hidden from GitHub on purpose, so the new download won't
-   contain them — that's why you copy your own across.)*
-3. Open a terminal in the **new** folder (see the
+   - **Windows:** press **Ctrl+A** to select everything, **Ctrl+C** to copy, open
+     your app folder and press **Ctrl+V**. When asked, choose **Replace the files in
+     the destination**.
+   - **Mac:** don't drag folders over in Finder — its **Replace** deletes the old
+     folder first, which would take your own workflows in `workflows` with it. Open
+     Terminal in your app folder (see the install guide) and run this instead, which
+     merges the new files in:
+
+     ```
+     ditto ~/Downloads/genie-ui-main .
+     ```
+
+4. Open a terminal in your app folder (see the
    [install guide](INSTALL.md#step-3--open-a-terminal-in-the-project-folder) if
    you're unsure how) and run:
 
@@ -266,8 +279,20 @@ You're not using git, so you re-download and carry your personal files across:
    npm install
    ```
 
-4. Start it as usual with `npm start`. Once you've confirmed the new folder
-   works, you can delete the old one.
+5. Start it as usual with `npm start`.
+
+Two things to know about updating this way:
+
+- Files that a newer version **removed** are left behind, because copying over
+  doesn't delete anything. They're almost always harmless.
+- If you edited one of the built-in workflows in `workflows/default` directly, the
+  update replaces it. Save your own changes as a copy elsewhere in `workflows`.
+
+**Prefer a clean folder?** Unzip the new version into a **new** folder instead, copy
+everything in the list above from the old folder into it (the files and the folders,
+replacing what's there when asked — `.env` is hidden, so turn on hidden files to see
+it), then run `npm install` and `npm start` in the new folder. Once it works, you can
+delete the old one.
 
 ### If you cloned with git
 
