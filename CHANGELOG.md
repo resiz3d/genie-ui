@@ -126,6 +126,10 @@ heading for that version with the date, commit, then tag the commit `vX.Y.Z`.
   didn't recognize as Seedance 2, so a page newer than the running server could
   start a paid video run nobody asked for. It now answers 400 with a message to
   restart the server.
+- **LLM model is loaded again after the server drops it.** If the model GENie had
+  loaded was unloaded outside GENie (by hand, or Unsloth Studio stopping its
+  llama-server after an error), GENie still thought it was loaded and every job
+  failed with "No model loaded". It now checks before each step and loads it again.
 
 ## [1.6.2] - 2026-11-14
 

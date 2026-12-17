@@ -2395,8 +2395,15 @@ export function createLlm(deps) {
     for (;;) {
       checkCancel(job);
       const opts = readSettings().options;
-      if (state.inUse && state.inUse.sourceId === src.id && state.inUse.model === job.model)
-        return; // already loaded and ours
+      if (state.inUse && state.inUse.sourceId === src.id && state.inUse.model === job.model) {
+        // Ours — unless the server dropped it meanwhile (unloaded by hand, or Unsloth
+        // killing its llama-server after an error): then it has to be loaded again.
+        if (!managed) return;
+        const now = await modelInfo(src, job.model).catch(() => null);
+        if (now?.loaded !== false) return;
+        log.warn?.(`LLM: ${job.model} is no longer loaded in ${src.name} — loading it again.`);
+        state.inUse = null;
+      }
 
       // The CPU lane is using this same one-model server: let it finish.
       const cpuJob = cpu.runner?.job;
