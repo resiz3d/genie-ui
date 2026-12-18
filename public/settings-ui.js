@@ -347,7 +347,7 @@
     <div class="llm-s-source">
       <h4 class="llm-h4 settings-h4">kie.ai <span class="hint">— image &amp; video models, and chat models</span></h4>
       <p class="muted settings-intro">One key switches on the cloud <b>image / video</b> models in the Model picker
-        (Seedance, Seedream, Kling, MiniMax, Wan) and lets you add kie.ai's <b>chat</b> models (Claude, GPT, Gemini…) as an
+        (Seedream, Kling, MiniMax, Wan) and lets you add kie.ai's <b>chat</b> models (Claude, GPT, Gemini…) as an
         LLM server. Get a key at <a href="https://kie.ai/api-key" target="_blank" rel="noopener">kie.ai/api-key</a>.</p>
       <p class="muted settings-intro">Saving a new key takes you to the <b>LLM</b> tab with a kie.ai server ready — pick a
         model there and save, or just close it if you only want the image / video models.</p>

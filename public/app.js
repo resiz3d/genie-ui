@@ -2441,6 +2441,7 @@ function addOutputToPictureField(o) {
     return f.addOutput(o) ? "" : `The reference-image field is full (${f.capacity}).`;
   }
   if (isH3I2V()) return lists.firstFrame.addOutput(o) ? "" : "Couldn't set the first frame.";
+  if (noModel()) return "Choose a model first.";
   if (!usesRefImages())
     return `${videoModelLabel(modelSelect.value)} doesn't take reference images here.`;
   return lists.image.addOutput(o) ? "" : "The Reference images list is full.";
@@ -2997,7 +2998,7 @@ refreshCredits.addEventListener("click", loadCredits);
 
 // Without a kie.ai key GENie is a ComfyUI-only front-end: the kie.ai models stay listed
 // (so it's clear they exist) but disabled, the per-project credit spend is hidden, and
-// a kie.ai model left selected by default gives way to the first ComfyUI workflow.
+// a selected kie.ai model is dropped, leaving nothing picked.
 // Runs once the key status is known and again whenever the workflow list loads.
 let kieConfigured = null; // null until /api/credits answers
 let kieLocked = false; // the kie.ai models are currently disabled for want of a key
@@ -3008,7 +3009,8 @@ function syncKieAvailability() {
     const group = modelSelect.querySelector("optgroup[data-kie]");
     if (group) {
       group.label = "kie.ai API";
-      for (const o of group.querySelectorAll("option")) o.disabled = false;
+      for (const o of group.querySelectorAll("option"))
+        o.disabled = isUnavailableModel(o.value);
     }
     document.getElementById("projectCredits").classList.remove("hidden");
     return;
@@ -3021,16 +3023,10 @@ function syncKieAvailability() {
     for (const o of group.querySelectorAll("option")) o.disabled = true;
   }
   document.getElementById("projectCredits").classList.add("hidden");
-  const current = modelSelect.options[modelSelect.selectedIndex];
-  if (!current || current.disabled) {
-    const firstComfy = [...modelSelect.options].find(
-      (o) => o.value.startsWith("comfy:") && !o.disabled,
-    );
-    if (firstComfy) {
-      modelSelect.value = firstComfy.value;
-      applyModelUI();
-      scheduleComfyStats(0);
-    }
+  if (!noModel() && !isComfy()) {
+    modelSelect.value = "";
+    applyModelUI();
+    scheduleComfyStats(0);
   }
 }
 
@@ -3140,6 +3136,7 @@ function ratePerSec(model, resolution, audioOn) {
 }
 
 function updateEstimate() {
+  if (noModel()) return; // the estimate is hidden
   const model = modelSelect.value;
 
   // Video Upscaler: a fixed rate per second of the input video.
@@ -3235,6 +3232,14 @@ document.getElementById("queueCount").addEventListener("input", updateEstimate);
 // Seedream 5.0 Lite is image-to-image (no duration/resolution/audio/video, has
 // quality, different aspect ratios).
 const modelSelect = document.getElementById("model");
+// GENie has no default model: nothing is picked until you pick one.
+const noModel = () => !modelSelect.value;
+// Models kie.ai doesn't offer right now (data-unavailable in index.html). Their code
+// stays, so old runs still read properly and they're easy to switch back on.
+const isUnavailableModel = (model) =>
+  [...modelSelect.options].some(
+    (o) => o.value === model && o.hasAttribute("data-unavailable"),
+  );
 
 // Model type: your label for the selected model (ComfyUI workflow or API model), and
 // the same label on a LoRA marks what it's made for — the LoRA browser matches on it.
@@ -3849,7 +3854,7 @@ function putAppSettings(body) {
   }).catch(() => {});
 }
 function saveKieForm() {
-  if (isComfy()) return;
+  if (isComfy() || noModel()) return;
   const values = Object.fromEntries(
     KIE_FORM_FIELDS.map((id) => [id, document.getElementById(id).value]),
   );
@@ -3906,6 +3911,7 @@ for (const id of KIE_FORM_FIELDS)
 function applyModelUI() {
   const comfy = isComfy();
   syncModelTypeField();
+  document.getElementById("modelTypeField").classList.toggle("hidden", noModel());
   const cc = document.getElementById("comfyControls");
   cc.classList.toggle("hidden", !comfy);
   cc.classList.toggle("comfy-grid", comfy);
@@ -3933,9 +3939,16 @@ function applyModelUI() {
     updateModelChrome();
     return;
   }
+  // Nothing picked yet: just the Model picker, until there's a form to shape.
   for (const id of KIE_FIELDS)
-    document.getElementById(id).classList.remove("hidden");
-  estimateEl.classList.remove("hidden");
+    document.getElementById(id).classList.toggle("hidden", noModel());
+  estimateEl.classList.toggle("hidden", noModel());
+  if (noModel()) {
+    kieFormModel = null;
+    updateModelChrome();
+    syncPromptTabs();
+    return;
+  }
 
   if (isUpscale()) {
     for (const id of KIE_FIELDS)
@@ -4139,6 +4152,13 @@ happyWanTaskSelect.addEventListener("change", () => {
 
 // Retitle the page and the Generate button for the selected model.
 function updateModelChrome() {
+  if (noModel()) {
+    document.getElementById("pageTitle").textContent = "GENie";
+    document.getElementById("pageSub").textContent = "Choose a model to start";
+    document.title = "GENie";
+    submitBtn.textContent = "Generate";
+    return;
+  }
   const label = modelSelect.options[modelSelect.selectedIndex].textContent
     .replace(/\s*\(.*\)$/, "")
     .trim();
@@ -4427,6 +4447,9 @@ async function loadWorkflows() {
   } catch {
     comfyWorkflows = [];
   }
+  // Removing the picked workflow's option would make the browser pick some other model.
+  const hadComfy = isComfy();
+  if (hadComfy) modelSelect.value = "";
   modelSelect.querySelector("optgroup[data-comfy]")?.remove();
   if (comfyWorkflows.length) {
     const group = document.createElement("optgroup");
@@ -4443,6 +4466,7 @@ async function loadWorkflows() {
     modelSelect.prepend(group); // local workflows list first, above the kie.ai API group
   }
   restoreLastModel(); // now that comfy options exist, reselect the last-used model
+  if (hadComfy && noModel()) applyModelUI(); // its workflow is gone: clear its form
   syncKieAvailability(); // no kie.ai key: fall back to a ComfyUI workflow if needed
   // History cards read `comfyWorkflows` to decide whether a run can be continued, and
   // this fetch races the history one at startup. Lose that race and every card renders
@@ -13123,6 +13147,7 @@ function fillRefs(input, urls) {
 // --- submit / generate --------------------------------------------------------
 form.addEventListener("submit", async (e) => {
   e.preventDefault();
+  if (noModel()) return setError("Choose a model first.");
 
   // Local ComfyUI workflows have their own submit path (no kie.ai uploads/credits).
   if (isComfy()) {
@@ -14532,6 +14557,7 @@ function addVideoToRefField(g) {
         ""
       : `The reference-video field is full (${f.capacity}).`;
   }
+  if (noModel()) return "Choose a model first.";
   if (!usesRefMedia())
     return `${videoModelLabel(modelSelect.value)} doesn't take reference videos — pick a reference-to-video model first.`;
   const ready = () => lists.video.items.filter((i) => i.status === "ready");
@@ -15068,7 +15094,7 @@ function renderHistory(entries) {
     let linkedPrompt = null;
     const reimport = button("⤺ Re-import", "", async () => {
       const p = linkedPrompt;
-      await applyEntry(entry);
+      if ((await applyEntry(entry)) === false) return showForm(); // shows why
       if (p) await importSavedPrompt(p, { confirmReplace: false });
       showForm();
     });
@@ -15158,9 +15184,10 @@ function renderHistory(entries) {
         );
         if (!ok) return;
       }
-      await applyEntry(entry);
+      const loaded = await applyEntry(entry);
       showForm();
-      form.requestSubmit();
+      // Not loaded: the form still holds something else, which mustn't be run instead.
+      if (loaded !== false) form.requestSubmit();
     });
 
     // A finished Seedance 2.5 draft can be rendered at 1080p while its task id is
@@ -15170,6 +15197,7 @@ function renderHistory(entries) {
       output &&
       input.model === "bytedance/seedance-2-5" &&
       input.draft === true &&
+      !isUnavailableModel(input.model) &&
       entry.taskId &&
       draftAge < DRAFT_VALID_MS
     ) {
@@ -15454,6 +15482,7 @@ function renderHistory(entries) {
 }
 
 // Populate the form from a saved history entry (local files re-host at generate).
+// Resolves false, with the reason shown, when its model or workflow can't be picked.
 async function applyEntry(entry) {
   disarmContinuation(); // Re-import/Re-run start clean; Continue re-arms after this
   // An upscaled video re-imports as the run it was upscaled from.
@@ -15468,7 +15497,7 @@ async function applyEntry(entry) {
         `Workflow "${input.workflow || input.model.slice("comfy:".length)}" isn't loaded — ` +
           `put its .json back in the workflows folder and reload.`,
       );
-      return;
+      return false;
     }
     modelSelect.value = input.model;
     applyModelUI(); // kicks off the async control render (ComfyUI options + settings)
@@ -15495,9 +15524,12 @@ async function applyEntry(entry) {
       input.model || "bytedance/seedance-2"
     );
   // A model GENie no longer offers (e.g. Magi 2, gone from kie.ai) can't be re-imported.
-  if (![...modelSelect.options].some((o) => o.value === wantModel)) {
-    setError(`${videoModelLabel(wantModel)} is no longer available, so this run can't be re-imported.`);
-    return;
+  if (
+    isUnavailableModel(wantModel) ||
+    ![...modelSelect.options].some((o) => o.value === wantModel)
+  ) {
+    setError(`kie.ai doesn't offer ${videoModelLabel(wantModel)} right now, so this run can't be loaded.`);
+    return false;
   }
   modelSelect.value = wantModel;
   seedanceDraftEl.checked = input.draft === true;
@@ -15808,7 +15840,7 @@ async function comfyStatsTick() {
 comfyStatsTick();
 
 // --- initial load ---------------------------------------------------------------
-applyModelUI(); // sync title, button, and model-dependent fields to the default
+applyModelUI(); // sync title, button, and fields (nothing is picked yet)
 loadProjects();
 loadCredits();
 loadGallery();

@@ -120,8 +120,22 @@ heading for that version with the date, commit, then tag the commit `vX.Y.Z`.
   the project's gallery media, history and everything in its output folder instead of
   moving them to Default. Saved prompts and variables still move to Default.
 
+### Changed
+
+- **Seedance is switched off.** kie.ai no longer lists Seedance 2.5, 2, 2 Fast or
+  2 Mini (gone from its docs, market and pricing pages as of 2026-12-18). They stay in
+  the Model picker, greyed out, and the server refuses them; past Seedance runs stay in
+  History, without Re-import, Re-run or **Finalize 1080p**. The code is kept for if they
+  come back: see `data-unavailable` in `public/index.html` and `UNAVAILABLE_MODELS` in
+  `server.js`.
+- **No default model.** GENie starts with nothing picked and asks you to choose; the
+  model you used last is still remembered. Without a kie.ai key it no longer picks the
+  first ComfyUI workflow for you.
+
 ### Fixed
 
+- **Re-run on a run whose model or workflow is gone** no longer generates whatever the
+  form happened to hold; it only says why the run can't be loaded.
 - **Unknown models are refused, not swapped.** The server used to send any model it
   didn't recognize as Seedance 2, so a page newer than the running server could
   start a paid video run nobody asked for. It now answers 400 with a message to

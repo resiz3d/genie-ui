@@ -137,10 +137,11 @@ hand, and every device that opens GENie shares the same settings.
 Add a kie.ai key (⚙ Settings → Online providers) and the cloud models switch on in the
 Model picker; skip it and GENie is a pure ComfyUI front-end.
 
-- **Models** — **Seedance 2.5 / 2 / 2 Fast / 2 Mini**, **Kling 4.0** (reference-to-video
+- **Models** — **Kling 4.0** (reference-to-video
   and keyframe-to-video), **Kling 4.5** (text- and image-to-video), **MiniMax H3 / Hailuo 03** (text-, image- and
   reference-to-video), **Wan 3.0 / 3.0 Prime**, **HappyWan / HappyWan Prime**, and **Seedream 5.0 / 5.5**
-  (image-to-image and text-to-image). The form adapts to each. Local copies of the model docs live in
+  (image-to-image and text-to-image). The form adapts to each. (Seedance is switched off
+  while kie.ai doesn't offer it.) Local copies of the model docs live in
   [`docs/kie-api/`](docs/kie-api/README.md).
 - **Reference hosting** — dropped files are saved locally and uploaded to kie.ai only at
   generate time, so its short-lived URLs never matter; re-runs re-host automatically.

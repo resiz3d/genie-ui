@@ -20,6 +20,11 @@ re-check the web. One file per model family:
 
 Seedream 5.0 Lite / Pro are used by the tool too but aren't documented here yet.
 
+Seedance (`bytedance/seedance-*`) is switched off in GENie: by 2026-12-18 kie.ai had
+removed it from <https://docs.kie.ai/llms.txt>, the market and the pricing page, and its
+spec URLs returned 404. No notice was found, and the API itself wasn't tried. The notes
+above are kept in case it returns.
+
 Magi 2 (`magi-2/*`) was supported briefly, but kie.ai withdrew it: by 2026-12-01 its
 pages were gone from <https://docs.kie.ai/llms.txt> and its spec URLs returned 404, so
 GENie dropped it.

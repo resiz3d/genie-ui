@@ -919,6 +919,17 @@ const ALLOWED_MODELS = new Set([
   "video/upscale", // kie.ai Video Upscaler (History card "⇧ Upscale")
 ]);
 
+// Known models kie.ai has taken down for now (gone from its docs, market and pricing
+// pages as of 2026-12-18). Refused here, and data-unavailable in public/index.html;
+// take them out of both to bring them back.
+const UNAVAILABLE_MODELS = new Set([
+  "bytedance/seedance-2-5",
+  "bytedance/seedance-2-5-draft",
+  "bytedance/seedance-2",
+  "bytedance/seedance-2-fast",
+  "bytedance/seedance-2-mini",
+]);
+
 app.post("/api/create", requireKieKey, (req, res) => {
   // `generatePreview` is a UI-only flag (stored in History, honored by the client);
   // strip it so it isn't forwarded to the kie.ai API as an unknown input field.
@@ -931,6 +942,11 @@ app.post("/api/create", requireKieKey, (req, res) => {
       msg: model ?
           `This server doesn't know the model "${model}". If GENie was just updated, restart the server and try again.`
         : "No model was given.",
+    });
+  if (UNAVAILABLE_MODELS.has(model))
+    return res.status(400).json({
+      code: 400,
+      msg: `kie.ai doesn't offer "${model}" right now.`,
     });
   const clean = {};
   for (const [k, v] of Object.entries(input)) {

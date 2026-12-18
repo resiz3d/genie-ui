@@ -1,7 +1,7 @@
 {
   "name": "genie-ui",
   "version": "1.6.2",
-  "description": "Local front-end and project manager for ComfyUI, with optional kie.ai cloud models (Seedance / Seedream)",
+  "description": "Local front-end and project manager for ComfyUI, with optional kie.ai cloud models (Kling, Wan, MiniMax, Seedream)",
   "type": "module",
   "scripts": {
     "start": "node server.js",

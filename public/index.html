@@ -56,12 +56,18 @@
             <span class="model-picker-caret" aria-hidden="true">▾</span>
           </button>
           <select id="model" class="hidden" tabindex="-1" aria-hidden="true">
+            <!-- Nothing is picked until you pick something (your last model is then
+                 remembered). The picker lists only the groups below. -->
+            <option value="" selected disabled>Choose a model…</option>
             <!-- The "Local · ComfyUI" group is inserted above this one once workflows load. -->
             <optgroup label="kie.ai API" data-kie>
-              <option value="bytedance/seedance-2-5" selected>Seedance 2.5 (up to 1080p)</option>
-              <option value="bytedance/seedance-2">Seedance 2</option>
-              <option value="bytedance/seedance-2-fast">Seedance 2 Fast (480p/720p only)</option>
-              <option value="bytedance/seedance-2-mini">Seedance 2 Mini (480p/720p only)</option>
+              <!-- data-unavailable: kie.ai doesn't offer it right now. Listed but never
+                   pickable. To bring one back, drop the attribute and "disabled" here and
+                   take its id out of UNAVAILABLE_MODELS in server.js. -->
+              <option value="bytedance/seedance-2-5" data-unavailable disabled>Seedance 2.5 — not on kie.ai right now</option>
+              <option value="bytedance/seedance-2" data-unavailable disabled>Seedance 2 — not on kie.ai right now</option>
+              <option value="bytedance/seedance-2-fast" data-unavailable disabled>Seedance 2 Fast — not on kie.ai right now</option>
+              <option value="bytedance/seedance-2-mini" data-unavailable disabled>Seedance 2 Mini — not on kie.ai right now</option>
               <option value="seedream/5-lite-image-to-image">Seedream 5.0 Lite (image-to-image)</option>
               <option value="seedream/5-lite-text-to-image">Seedream 5.0 Lite (text-to-image)</option>
               <option value="seedream/5-pro-image-to-image">Seedream 5.0 Pro (image-to-image)</option>
@@ -87,7 +93,7 @@
         <button type="button" id="comfyImportOpen" class="btn-secondary comfy-import-open">Import a workflow from ComfyUI…</button>
         <!-- Your label for the selected model; LoRAs carry the same label so the LoRA
              browser can offer only the ones made for it. Saved per model, server-side. -->
-        <label class="model-type-field">
+        <label class="model-type-field" id="modelTypeField">
           <span>Model type <span class="hint" id="modelTypeStatus" aria-live="polite"></span></span>
           <input type="text" id="modelType" maxlength="60" autocomplete="off"
             placeholder="e.g. MiniMax H3 — pick one or type a new one" />
